@@ -32,6 +32,7 @@ flowchart TB
    - `DATABASE_URL`: 로컬 `.env` 의 Supabase Pooler `DATABASE_URL`
    - `ADMIN_EMAIL`: 관리자 이메일
    - `FRONTEND_URL`: 초기에는 임시 값(예: `https://personal-hub.vercel.app`)을 두고, Vercel 배포 URL 이 확정된 직후 정확한 주소(끝 `/` 제외)로 갱신한다.
+3. Blueprint 생성(`Apply`)을 실행하면 Render 가 `personal-hub-api` 라는 Web Service 를 자동 생성한다. 이후 `FRONTEND_URL` 이나 비밀키를 수정할 때는 `Blueprints` 화면이 아니라 자동 생성된 **`personal-hub-api` 서비스 > 좌측 `Environment` > `Edit` > `Save and deploy`** 에서 갱신한다. (`SUPABASE_JWT_SECRET` 은 예시 문구가 아닌 Supabase **Project Settings > JWT Keys > Legacy JWT Secret** 의 실제 값을 넣어야 프로덕션 Fail-Fast 검증을 통과한다.)
 
 ### 2.3. Frontend 호스팅 (Vercel Hobby)
 1. Vercel 대시보드에서 **Add New... > Project** 로 GitHub 저장소(`kimyounghwan7/Personal-Hub`)를 가져오고, **Root Directory** 를 `frontend` 로 지정한다.

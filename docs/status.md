@@ -16,7 +16,7 @@ flowchart LR
     style A fill:#1f6f3f,stroke:#3fb950,color:#ffffff
     style B fill:#1f6f3f,stroke:#3fb950,color:#ffffff
     style C fill:#1f6f3f,stroke:#3fb950,color:#ffffff
-    style D fill:#7a5a00,stroke:#d29922,color:#ffffff
+    style D fill:#1f6f3f,stroke:#3fb950,color:#ffffff
 ```
 
 | 단계 | 상태 | 어디까지 |
@@ -24,7 +24,7 @@ flowchart LR
 | 1 프로젝트 점검 · 워크플로우 이식 | **끝**(2026-10-25) | 코드 정적 점검 · Mermaid 아키텍처 및 5대 과금 위험 지점 분석([보고서](reports/2026-10-25_project-inspection-and-cost-architecture.md)) · `SLUDemo` 방식 거버넌스 이식 완료 |
 | 2 코드 위험 지점 · 기능 보강 | **끝**(2026-10-25) | `due_date` 타입(`Optional[datetime]`) 일치 · 입력 상한(`max_length`, `MAX_TODOS_PER_USER=500`, CS-3) · DB 커넥션 풀 상한 · 관리자 삭제 예외 은닉 · CSP 동적 허용 · To-Do 완료(`PUT`)/삭제(`DELETE`) 연결 · `pytest` 30개 통과 |
 | 3 `shadcn/ui` 도입 · 빌드/린트 점검 | **끝**(2026-10-25) | 프론트엔드 `shadcn/ui` 설정(`components.json`, `lib/utils.ts`, CSS 변수 토큰) 및 7종 부품(`button`, `input`, `card`, `badge`, `table`, `checkbox`, `label`) 전 화면 적용 · `npm run lint` · `tsc --noEmit` · `next build` 통과 |
-| 4 Render · Vercel 배포 · 도메인 연결 | **대기 (다음 단계)** | 백엔드 Render 배포 확정(ARCH-3) · 도메인 시장조사 완료([도메인 비교 보고서](reports/2026-10-25_domain-market-research.md)) → 로컬 브라우저 최종 눈 확인 후 배포 및 Cloudflare WAF 연결([런북](runbooks/cost-safe-deployment.md)) |
+| 4 Render · Vercel 배포 · 도메인 연결 | **실배포 완료 · 도메인 선택 대기**(2026-12-20) | Render 백엔드(`https://personal-hub-api-5kyf.onrender.com`) + Vercel Hobby 프론트(`https://personal-hub-five-alpha.vercel.app`) 실배포 및 보안 헤더·CORS·413·인증 경계 실측 검증 완료 · 커스텀 도메인 및 Cloudflare WAF 연결은 선택 사항 |
 
 ## 2. 지금 · 다음 · 정할 것
 
@@ -36,13 +36,16 @@ flowchart LR
 
 - **Supabase DB 마이그레이션 반영 완료(2026-12-20)**: Supabase Restore 확인 후 `alembic upgrade head` (`2b4f0f7ac9e1` → `8c3e19a4d701`) 적용 완료 (`Todos` 15개 컬럼 및 부분 인덱스 `ix_todos_user_due_live` 실측 확인).
 
-**다음 할 것 (Render · Vercel 실전 배포 및 도메인 · Cloudflare WAF 연결)**:
-1. [과금 폭탄 방지 배포 런북](runbooks/cost-safe-deployment.md)에 따라 Render(백엔드 단일 고정 인스턴스, Auto-scaling OFF, 결정 ARCH-3)를 배포한다.
-2. Vercel Hobby(프론트엔드, 공개 환경변수 3종만 등록)를 배포하고 Render 백엔드와 연동 검증한다.
-3. 도메인 연결 · Cloudflare DNS Proxy(WAF + `/api/*` Rate Limit) · Supabase `Site URL`/`Redirect URLs` 를 갱신해 최종 검증한다.
+- **Render + Vercel Hobby 실전 배포 및 프로덕션 보안 검증 완료(2026-12-20)**:
+  - 백엔드: `https://personal-hub-api-5kyf.onrender.com` (`GET /` 200, `/docs`·`/openapi.json` 404 차단, 비인증 `/api/v1/todos/` 401, 70KB 본문 413 차단, CORS Vercel 단일 오리진 허용 및 `localhost`/외부 오리진 400 차단 실측 완료).
+  - 프론트엔드: `https://personal-hub-five-alpha.vercel.app` (프로덕션 CSP `'unsafe-eval'`/`localhost` 부재 및 Render API origin 포함, HSTS·`X-Frame-Options: DENY`·`Permissions-Policy` 확인, `/todos`·`/admin` 비인증 307 리다이렉트, 오픈 리다이렉트 차단, `service_role` 노출 0건, 실제 화면 캡처 확인).
+
+**다음 할 것 (선택적 마무리)**:
+1. 브라우저에서 `https://personal-hub-five-alpha.vercel.app/auth/login` 으로 관리자 계정 직접 로그인 → To-Do 생성/완료/삭제 및 `/admin` 대시보드 1회 실사용 확인.
+2. 필요 시 커스텀 도메인 구매 및 Cloudflare DNS Proxy + `/api/*` Rate Limit 연결([런북](runbooks/cost-safe-deployment.md)), 추후 상시 운영 필요 시 AWS Lightsail 서울(`$5/월` 정액) 이관([비용 비교 보고서](reports/2026-12-20_cloud-deployment-cost-comparison.md)).
 
 **지금 정해야 할 것 (사용자 확인 사항)**:
-1. **Render · Vercel 배포 진행 방식**: Render/Vercel 대시보드에 바로 GitHub 저장소(`kimyounghwan7/Personal-Hub`)를 연결해 배포할지, 도메인 구매를 먼저 할지 결정한다.
+1. **커스텀 도메인 · Cloudflare WAF 연결 진행 여부**: 기본 주소(`vercel.app` / `onrender.com`)로 마무리할지, 커스텀 도메인과 Cloudflare WAF 까지 연결할지 결정한다.
 
 ## 3. 열린 문제 (해결 현황)
 
@@ -58,6 +61,8 @@ flowchart LR
 
 | 날짜 | 한 일 | 문서 |
 |---|---|---|
+| 2026-12-20 | 백엔드·프론트엔드·에이전트 전수 감사 및 High 결함 일괄 수정(읽기 `*_queries.py` 분리 · 캘린더 멀티데이 겹침 · `null` 422 차단 · `_upsert_profile` 경합 복구 · `TRUST_CLOUDFLARE_HEADERS` + LRU Rate Limit · 프론트 CRUD 오류 알림 · `422` 배열 포맷팅 · Tailwind v3 35열 스트립 · UTC 정오 타임존 통일 · `.claude/agents/` 5역할 현행화) + 독립 읽기 전용 `Auditor` 리뷰 반영 완료(로컬 커밋 대기/보류) | [전수 감사 보고서](reports/2026-12-20_full-stack-and-agent-audit.md) |
+| 2026-12-20 | Render(`personal-hub-api-5kyf.onrender.com`) + Vercel Hobby(`personal-hub-five-alpha.vercel.app`) 실배포 완료 및 프로덕션 CSP · CORS · 413 · OpenAPI 404 · 서버 가드 · 라이브 렌더링 실측 검증 통과 | [비용 비교 보고서](reports/2026-12-20_cloud-deployment-cost-comparison.md) · [배포 런북](runbooks/cost-safe-deployment.md) |
 | 2026-12-20 | `origin/main` 푸시 및 GitHub Actions CI 검증 · Supabase Restore 후 `alembic upgrade head`(`8c3e19a4d701`) 적용 및 라이브 DB 15컬럼·부분 인덱스(`ix_todos_user_due_live`) 실측 확인 | [과금 폭탄 방지 배포 런북](runbooks/cost-safe-deployment.md) |
 | 2026-12-20 | 배포 전 보안 전수 점검 및 이중 방어 보강(CS-5) · `model-hub` 급 `ruff`/`mypy`/`vitest`/토큰·시크릿 가드/GitHub Actions CI 구축(WF-10) · `design-md`(`linear.app`) 구조 규칙 기반 아토믹 4층 및 디렉토리 재편(ARCH-6) 완료 (`tools/quality_check.py` 전 항목 통과) | [보안·갭 분석 보고서](reports/2026-12-20_security-audit-and-model-hub-gap.md) · [decisions](decisions.md) |
 | 2026-10-25 | 기준점 워크스페이스 기반 4계층 디자인 아톰(`Chip`, `SegmentedToggle`, `Button`, `Card`, `Input`) 재설계 · 랜딩 페이지(`app/page.tsx`) 동일 톤앤매너 개편 · 단독 HTML 아톰 카탈로그(`design-atoms-and-landing-mock.html`) 및 보고서 작성 | [디자인 아톰 재설계 보고서](reports/2026-10-25_design-atoms-and-system-redesign.md) |

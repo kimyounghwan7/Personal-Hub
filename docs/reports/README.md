@@ -10,6 +10,7 @@
 
 | 날짜 | 문서 | 한 줄 | 상태 |
 |---|---|---|---|
+| 2026-12-20 | [full-stack-and-agent-audit](2026-12-20_full-stack-and-agent-audit.md) | `model-hub` 기준 백엔드 계층·DB 정합성 · 프론트엔드 컴포넌트·비즈니스 로직 · 작업 에이전트 정의/분배 전수 감사 (백엔드 High 4 · 프론트 High 3 · 에이전트 정비 6건) | 현행 |
 | 2026-12-20 | [cloud-deployment-cost-comparison](2026-12-20_cloud-deployment-cost-comparison.md) | 풀스택 배포 대안 8종(Vercel+Render · Koyeb · Cloud Run · Railway · Fly.io · Lightsail · Hetzner · Oracle Free) 최신 요금·과금 폭탄 위험 실측 비교 | 현행 |
 | 2026-12-20 | [security-audit-and-model-hub-gap](2026-12-20_security-audit-and-model-hub-gap.md) | 배포 전 보안 전수 점검(High 1 · Medium 7 · Low 7) · `model-hub` 린트/CI/하네스 갭 분석 · `design-md`(`linear.app`) 기반 아토믹 및 디렉토리 구조 진단 | 현행 |
 | 2026-10-25 | [design-atoms-and-system-redesign](2026-10-25_design-atoms-and-system-redesign.md) | 기준점(Tone 3 + 진한 그린 `#18865B` · 네이버 부동산 스타일) 기반 디자인 아톰(`Chip`, `SegmentedToggle`, `Button`, `Card`, `Input`) 재설계 및 랜딩 페이지 톤앤매너 통일 | 현행 |

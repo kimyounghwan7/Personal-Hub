@@ -27,14 +27,11 @@
   - 보호 브랜치(`PROTECTED_BRANCH`)로의 직접 push 는 막거나 묻는다.
   - 작업과 변경 성격별로 커밋을 구분해 쪼갠다(`git add -A` 일괄 묶음 금지): ① 백엔드/프론트엔드 기능·보안 코드 변경, ② 테스트·린트 정리, ③ 문서·규칙(`docs/`, `.claude/`) 갱신을 별도 커밋으로 나눈다.
 
-## 에이전트 역할 분담 (Claude Code · Antigravity 공통)
-- **단일 정본**: 규칙은 `.claude/rules/*.md`(`AGENTS.md` 가 `@[...]` 참조로 복제 없이 공유)에, 구현 · 리뷰어 · 검증 · 목업 에이전트 정의는 `.claude/agents/*.md`(`backend-dev` · `frontend-dev` · `html-mockup-writer` · `code-reviewer` · `auth-security-reviewer` · `docs-reviewer` · `verifier`) 한 곳에 둔다.
-- **모델별 구현/목업 에이전트 분리(결정 WF-9)**:
-  - **백엔드(`backend/**`)**: `backend-dev` 에이전트 — **Gemini 4 Argon** (`model: gemini-4-argon`, `Model="inherit"`) 기반으로 계층 규칙(`P/R/C`), DB 스키마(`S1~S8`), 비용/보안 경계(`CS-1~CS-4`), 아키텍처 하니스(`Red-check`)를 수행한다.
-  - **프론트엔드(`frontend/**`)**: `frontend-dev` 에이전트 — **Gemini 3.8 Flash** (`model: gemini-3.8-flash`, `Model="flash"`) 기반으로 Next.js 컴포넌트 · `shadcn/ui` · 파스텔 민트(`#8ee3be`) 다크 테마 UI 구현 및 린트/타입체크를 수행한다.
-  - **단독 HTML 디자인 목업(`drafts/mockups/*.html`)**: `html-mockup-writer` 에이전트 — **Gemini 3.8 Flash** (`model: gemini-3.8-flash`, `Model="flash"`) 기반으로 단독 실행형 HTML 프로토타입을 작성한다.
-- **1단(개별 파일 수정 중)**: 로컬 기계적 가드(`comment-guard.sh` · `shape-guard.sh`)와 직접 `git diff` 점검으로 빠르게 진행한다.
-- **2단(단계 종료 · 인증/배포/비용 설정 변경 직후)**: 누적된 변경 범위(`git diff`)와 문서를 묶어 `code-reviewer` · `auth-security-reviewer` · `docs-reviewer` 를 호출해 치명 지적만 수정한다(3회차 이상 STOP).
+## 에이전트 역할 분담 (Antigravity 5역할 표준 · WF-8 · WF-9)
+- **단일 정본**: 규칙은 `.claude/rules/*.md`(`AGENTS.md` 공유), 에이전트 정의는 `.claude/agents/*.md` 한 곳에 둔다.
+- **5역할 모델 배치**: 메인(일상 `Neon` / 고위험 `Carbon`) · 탐색 `Scout`(`research`, `Gemini Helium (Medium)`, `flash` 별칭 금지) · 구현 `Worker`(`Neon (High)` 다중 파일 / `Helium (High)` 닫힌 단일 파일) · 시험 `Runner`(`Helium (High)`) · 독립 검수 `Auditor`(`Neon (High)`, 읽기 전용, 최대 2회차, 3회차 STOP).
+- **2단 리뷰**: 개별 수정은 로컬 가드(`comment-guard.sh` · `shape-guard.sh`)로 빠르게, 단계 종료 및 인증·배포·비용 변경 직후에는 독립 `Auditor`(`code-reviewer` · `auth-security-reviewer` · `docs-reviewer`) 교차 검수를 반드시 거친다.
+- **배포 트리거 보호**: `origin/main` push 가 Render(`autoDeploy: true`) · Vercel Production 자동 배포를 트리거하므로, 로컬 검증과 사용자 배포 확정 전에는 `origin/main` 에 push 하지 않는다.
 
 ## 실수를 막는 습관
 - **한 글자 이름을 쓰지 않는다** — 변수 · 인자 · 반복 변수는 어디서 읽어도 하는 일을 알 수 있게 쓴다(`_` 만 예외).
