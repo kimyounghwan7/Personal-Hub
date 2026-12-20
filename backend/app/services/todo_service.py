@@ -1,10 +1,14 @@
 from datetime import datetime, timezone
 from typing import List
+
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
+
 from app.models.todo import Todo
 from app.schemas.todo import TodoCreate, TodoUpdate
 from app.services.todo_queries import MAX_TODOS_PER_USER
+
+MAX_TOTAL_TODOS_PER_USER = 2000
 
 
 class TodoService:
@@ -20,15 +24,17 @@ class TodoService:
 
     @staticmethod
     def create_todo(db: Session, user_id: str, todo_in: TodoCreate) -> Todo:
-        existing_count = (
-            db.query(Todo)
-            .filter(Todo.user_id == user_id, Todo.deleted_at.is_(None))
-            .count()
-        )
+        existing_count = db.query(Todo).filter(Todo.user_id == user_id, Todo.deleted_at.is_(None)).count()
         if existing_count >= MAX_TODOS_PER_USER:
             raise HTTPException(
                 status_code=400,
                 detail=f"Maximum todo limit ({MAX_TODOS_PER_USER}) reached",
+            )
+        total_count = db.query(Todo).filter(Todo.user_id == user_id).count()
+        if total_count >= MAX_TOTAL_TODOS_PER_USER:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Total todo storage limit ({MAX_TOTAL_TODOS_PER_USER}) reached",
             )
         payload = todo_in.model_dump(exclude_unset=True)
         db_todo = Todo(**payload, user_id=user_id)

@@ -39,7 +39,9 @@ def test_sync_profile_promotes_admin_email(monkeypatch):
 
 def test_sync_profile_returns_existing_profile_without_update(monkeypatch):
     mock_db = MagicMock()
-    existing_profile = Profile(id="user-3", email="user3@example.com", role="user", is_approved=False, provider="email")
+    existing_profile = Profile(
+        id="user-3", email="user3@example.com", role="user", is_approved=False, provider="email"
+    )
     mock_db.query.return_value.filter.return_value.first.return_value = existing_profile
 
     monkeypatch.setattr("app.services.auth_service.settings.ADMIN_EMAIL", "admin@example.com")

@@ -16,15 +16,39 @@ def test_settings_reject_placeholder_jwt_secret_outside_development():
 
 
 def test_settings_allow_real_jwt_secret_outside_development():
+    real_secret = "a-very-strong-production-jwt-secret-value-123456"
     settings = Settings(
         ENVIRONMENT="production",
         SUPABASE_URL="https://example.supabase.co",
         SUPABASE_KEY="service-role-key",
-        SUPABASE_JWT_SECRET="real-jwt-secret",
+        SUPABASE_JWT_SECRET=real_secret,
         DATABASE_URL="postgresql://user:pass@localhost:5432/db",
     )
 
-    assert settings.SUPABASE_JWT_SECRET == "real-jwt-secret"
+    assert settings.SUPABASE_JWT_SECRET == real_secret
+
+
+def test_settings_reject_short_jwt_secret_outside_development():
+    with pytest.raises(ValidationError):
+        Settings(
+            ENVIRONMENT="production",
+            SUPABASE_URL="https://example.supabase.co",
+            SUPABASE_KEY="service-role-key",
+            SUPABASE_JWT_SECRET="too-short-secret",
+            DATABASE_URL="postgresql://user:pass@localhost:5432/db",
+        )
+
+
+def test_settings_reject_auth_fallback_outside_development():
+    with pytest.raises(ValidationError):
+        Settings(
+            ENVIRONMENT="production",
+            SUPABASE_URL="https://example.supabase.co",
+            SUPABASE_KEY="service-role-key",
+            SUPABASE_JWT_SECRET="a-very-strong-production-jwt-secret-value-123456",
+            ALLOW_SUPABASE_AUTH_FALLBACK=True,
+            DATABASE_URL="postgresql://user:pass@localhost:5432/db",
+        )
 
 
 def test_settings_reject_placeholder_jwt_secret_with_default_environment(monkeypatch):

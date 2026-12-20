@@ -48,4 +48,3 @@ def test_delete_user_does_not_leak_internal_exception_details(monkeypatch):
     assert excinfo.value.detail == "Failed to delete user"
     assert "secret-db-connection-string" not in excinfo.value.detail
     mock_db.rollback.assert_called_once()
-

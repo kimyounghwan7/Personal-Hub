@@ -1,7 +1,9 @@
 from datetime import date, datetime, time, timezone
 from typing import List, Optional
+
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+
 from app.models.todo import Todo
 
 MAX_TODOS_PER_USER = 500

@@ -1,5 +1,5 @@
-from sqlalchemy.orm import Session
 from sqlalchemy import func
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.profile import Profile
@@ -78,9 +78,7 @@ class AuthService:
             return None, False
 
         profile = (
-            db.query(Profile)
-            .filter(func.lower(Profile.email) == settings.normalized_admin_email)
-            .first()
+            db.query(Profile).filter(func.lower(Profile.email) == settings.normalized_admin_email).first()
         )
         if not profile:
             return None, False

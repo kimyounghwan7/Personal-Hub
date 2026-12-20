@@ -1,12 +1,12 @@
-from unittest.mock import MagicMock
 from datetime import datetime, timedelta, timezone
+from unittest.mock import MagicMock
 
 import jwt
 import pytest
 from fastapi import HTTPException
-from app.models.profile import Profile
 
 from app.core import security
+from app.models.profile import Profile
 
 
 def _build_authorization_header(secret: str, payload: dict | None = None) -> str:
@@ -209,7 +209,13 @@ def test_get_current_user_id_rejects_wrong_audience(monkeypatch):
         security.get_current_authenticated_profile(
             _build_authorization_header(
                 "expected-secret",
-                {"sub": "user-1", "email": "user@example.com", "aud": "wrong", "iss": "https://example.supabase.co/auth/v1", "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+                {
+                    "sub": "user-1",
+                    "email": "user@example.com",
+                    "aud": "wrong",
+                    "iss": "https://example.supabase.co/auth/v1",
+                    "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+                },
             ),
             mock_db,
         )
@@ -230,7 +236,13 @@ def test_get_current_user_id_rejects_wrong_issuer(monkeypatch):
         security.get_current_authenticated_profile(
             _build_authorization_header(
                 "expected-secret",
-                {"sub": "user-1", "email": "user@example.com", "aud": "authenticated", "iss": "https://wrong.supabase.co/auth/v1", "exp": datetime.now(timezone.utc) + timedelta(minutes=5)},
+                {
+                    "sub": "user-1",
+                    "email": "user@example.com",
+                    "aud": "authenticated",
+                    "iss": "https://wrong.supabase.co/auth/v1",
+                    "exp": datetime.now(timezone.utc) + timedelta(minutes=5),
+                },
             ),
             mock_db,
         )
@@ -251,7 +263,12 @@ def test_get_current_user_id_rejects_missing_exp(monkeypatch):
         security.get_current_authenticated_profile(
             _build_authorization_header(
                 "expected-secret",
-                {"sub": "user-1", "email": "user@example.com", "aud": "authenticated", "iss": "https://example.supabase.co/auth/v1"},
+                {
+                    "sub": "user-1",
+                    "email": "user@example.com",
+                    "aud": "authenticated",
+                    "iss": "https://example.supabase.co/auth/v1",
+                },
             ),
             mock_db,
         )

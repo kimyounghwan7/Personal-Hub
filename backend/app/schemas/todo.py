@@ -1,6 +1,7 @@
 from datetime import date, datetime
 from typing import Literal, Optional
-from pydantic import BaseModel, Field, model_validator
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 TodoStatus = Literal["pending", "completed"]
 TodoCategory = Literal["Work", "Personal", "Infra", "Study"]
@@ -42,9 +43,8 @@ class TodoUpdate(BaseModel):
 
 
 class TodoResponse(TodoBase):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     user_id: str
     status: str
-
-    class Config:
-        from_attributes = True

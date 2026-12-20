@@ -1,8 +1,10 @@
 from datetime import date, datetime, timezone
 from unittest.mock import MagicMock
+
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
+
 from app.models.todo import Todo
 from app.schemas.todo import TodoCreate, TodoUpdate
 from app.services.todo_queries import MAX_TODOS_PER_USER, TodoQueries
