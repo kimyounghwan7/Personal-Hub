@@ -10,6 +10,7 @@
 
 | 날짜 | 문서 | 한 줄 | 상태 |
 |---|---|---|---|
+| 2026-12-20 | [cloud-deployment-cost-comparison](2026-12-20_cloud-deployment-cost-comparison.md) | 풀스택 배포 대안 8종(Vercel+Render · Koyeb · Cloud Run · Railway · Fly.io · Lightsail · Hetzner · Oracle Free) 최신 요금·과금 폭탄 위험 실측 비교 | 현행 |
 | 2026-12-20 | [security-audit-and-model-hub-gap](2026-12-20_security-audit-and-model-hub-gap.md) | 배포 전 보안 전수 점검(High 1 · Medium 7 · Low 7) · `model-hub` 린트/CI/하네스 갭 분석 · `design-md`(`linear.app`) 기반 아토믹 및 디렉토리 구조 진단 | 현행 |
 | 2026-10-25 | [design-atoms-and-system-redesign](2026-10-25_design-atoms-and-system-redesign.md) | 기준점(Tone 3 + 진한 그린 `#18865B` · 네이버 부동산 스타일) 기반 디자인 아톰(`Chip`, `SegmentedToggle`, `Button`, `Card`, `Input`) 재설계 및 랜딩 페이지 톤앤매너 통일 | 현행 |
 | 2026-10-25 | [pastel-green-5-tones-research](2026-10-25_pastel-green-5-tones-research.md) | 기존 다크 네온 민트 톤의 문제 원인 진단 및 파스텔 그린 웹 UI 톤앤매너 5선(Sage · Matcha · Celadon · Eucalyptus · Neutral Dark Sage) HEX 팔레트 비교 | 현행 |
