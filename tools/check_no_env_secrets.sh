@@ -17,12 +17,12 @@ check_file_content() {
 if [[ "${1:-}" == "--selftest" ]]; then
   TMP_DIR="$(mktemp -d)"
   trap 'rm -rf "${TMP_DIR}"' EXIT
-  printf 'SUPABASE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig\n' > "${TMP_DIR}/leak.txt"
+  printf '%s%s\n' 'SUPABASE_KEY=' 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.payload.sig' > "${TMP_DIR}/leak.txt"
   if check_file_content "${TMP_DIR}/leak.txt" >/dev/null 2>&1; then
     echo "[SELFTEST FAIL] Failed to catch leaked SUPABASE_KEY"
     exit 1
   fi
-  printf 'SUPABASE_KEY=your-service-role-key\n' > "${TMP_DIR}/safe.example"
+  printf '%s\n' 'SUPABASE_KEY=your-service-role-key' > "${TMP_DIR}/safe.example"
   if ! check_file_content "${TMP_DIR}/safe.example" >/dev/null 2>&1; then
     echo "[SELFTEST FAIL] False positive on placeholder example"
     exit 1

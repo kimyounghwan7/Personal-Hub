@@ -34,14 +34,15 @@ flowchart LR
   - **`model-hub` 급 품질 파이프라인**: [`backend/pyproject.toml`](../backend/pyproject.toml)(`ruff` + `mypy` + `pytest`, 억제 주석 0개), 확장 아키텍처 하네스([`test_architecture_harness.py`](../backend/tests/test_architecture_harness.py), 45 passed), 프론트엔드 `vitest`(7 passed) + [`check-theme-tokens.sh`](../frontend/scripts/check-theme-tokens.sh)(Red-check 포함), [`tools/check_no_env_secrets.sh`](../tools/check_no_env_secrets.sh), [`tools/quality_check.py`](../tools/quality_check.py), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 구축 완료.
   - **아토믹 4층 및 파스텔 연두·오각형 UI 리메이크(ARCH-6)**: 파스텔 연두색 Primary(`#9EE07A` + 딥 포레스트 차콜 `#182F13` 대비)와 오각형 브랜드 마크([`BrandMark`](../frontend/src/components/ui/brand-mark.tsx), [`icon.svg`](../frontend/src/app/icon.svg))를 기준으로 `ui/` 아톰 10종과 `molecules/` · `layout/` · `features/{landing,auth,todos,admin}` · `providers/` 전 화면을 리메이크하고, 죽은 레거시 `CalendarView` 와 `ui/` 포함 Raw HEX 하드코딩을 전면 제거했다.
 
-**다음 할 것 (Supabase Restore · DB 마이그레이션 반영 · 4단계 실전 배포)**:
-1. 일시 정지된 Supabase 프로젝트를 대시보드에서 재개(Restore)하고 Spend Cap(또는 Free 티어)을 확인한다.
-2. 사용자 허락을 받은 뒤 `alembic upgrade head` 로 신규 컬럼(`started_on`, `category`, 소프트 삭제 3종 세트)을 실제 DB에 반영하고 로컬/빌드(`next build`)를 검증한다.
-3. [과금 폭탄 방지 배포 런북](runbooks/cost-safe-deployment.md)에 따라 Render(백엔드, 결정 ARCH-3) + Vercel Hobby(프론트엔드) 배포 및 도메인·Cloudflare WAF 연결을 완료한다.
+- **Supabase DB 마이그레이션 반영 완료(2026-12-20)**: Supabase Restore 확인 후 `alembic upgrade head` (`2b4f0f7ac9e1` → `8c3e19a4d701`) 적용 완료 (`Todos` 15개 컬럼 및 부분 인덱스 `ix_todos_user_due_live` 실측 확인).
+
+**다음 할 것 (Render · Vercel 실전 배포 및 도메인 · Cloudflare WAF 연결)**:
+1. [과금 폭탄 방지 배포 런북](runbooks/cost-safe-deployment.md)에 따라 Render(백엔드 단일 고정 인스턴스, Auto-scaling OFF, 결정 ARCH-3)를 배포한다.
+2. Vercel Hobby(프론트엔드, 공개 환경변수 3종만 등록)를 배포하고 Render 백엔드와 연동 검증한다.
+3. 도메인 연결 · Cloudflare DNS Proxy(WAF + `/api/*` Rate Limit) · Supabase `Site URL`/`Redirect URLs` 를 갱신해 최종 검증한다.
 
 **지금 정해야 할 것 (사용자 확인 사항)**:
-1. **커밋 분할 및 푸시 여부**: 이번 보안 보강 · CI/린트 · 아토믹 디렉토리 재편 변경을 성격별 커밋(백엔드 보안/린트 · 프론트엔드 아토믹/보안/테스트 · CI/도구/문서)으로 정리할지 결정한다.
-2. **Supabase Restore 및 `alembic upgrade head` / `next build` 실행 허락**: Supabase 프로젝트 재개 완료 시점과 DB 마이그레이션 · 프로덕션 빌드 실행 허락을 확인한다.
+1. **Render · Vercel 배포 진행 방식**: Render/Vercel 대시보드에 바로 GitHub 저장소(`kimyounghwan7/Personal-Hub`)를 연결해 배포할지, 도메인 구매를 먼저 할지 결정한다.
 
 ## 3. 열린 문제 (해결 현황)
 
@@ -57,6 +58,7 @@ flowchart LR
 
 | 날짜 | 한 일 | 문서 |
 |---|---|---|
+| 2026-12-20 | `origin/main` 푸시 및 GitHub Actions CI 검증 · Supabase Restore 후 `alembic upgrade head`(`8c3e19a4d701`) 적용 및 라이브 DB 15컬럼·부분 인덱스(`ix_todos_user_due_live`) 실측 확인 | [과금 폭탄 방지 배포 런북](runbooks/cost-safe-deployment.md) |
 | 2026-12-20 | 배포 전 보안 전수 점검 및 이중 방어 보강(CS-5) · `model-hub` 급 `ruff`/`mypy`/`vitest`/토큰·시크릿 가드/GitHub Actions CI 구축(WF-10) · `design-md`(`linear.app`) 구조 규칙 기반 아토믹 4층 및 디렉토리 재편(ARCH-6) 완료 (`tools/quality_check.py` 전 항목 통과) | [보안·갭 분석 보고서](reports/2026-12-20_security-audit-and-model-hub-gap.md) · [decisions](decisions.md) |
 | 2026-10-25 | 기준점 워크스페이스 기반 4계층 디자인 아톰(`Chip`, `SegmentedToggle`, `Button`, `Card`, `Input`) 재설계 · 랜딩 페이지(`app/page.tsx`) 동일 톤앤매너 개편 · 단독 HTML 아톰 카탈로그(`design-atoms-and-landing-mock.html`) 및 보고서 작성 | [디자인 아톰 재설계 보고서](reports/2026-10-25_design-atoms-and-system-redesign.md) |
 | 2026-10-25 | Tone 3 무채색 화이트/슬레이트(`#F4F6F8`/`#FFFFFF`/`#E5E8EB`) + 진한 제이드 그린 Primary(`#18865B` / 파스텔 틴트 `#E6F4EE`) + 네이버페이 부동산(`fin.land.naver.com`) 스타일 UI를 프론트엔드 전체(`frontend-dev`)와 단독 HTML 목업(`html-mockup-writer`)에 동시 반영 완료 (`npm run lint` · `tsc` 통과) | [decisions (ARCH-5)](decisions.md) · [frontend.md](../.claude/rules/frontend.md) |
