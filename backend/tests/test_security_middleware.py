@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
-from app.core.rate_limit import SlidingWindowRateLimiter
+from app.core.rate_limit import SlidingWindowRateLimiter, extract_client_ip
 from app.main import build_allowed_origins, create_app
 
 
@@ -82,3 +82,22 @@ def test_sliding_window_rate_limiter_resets_after_window():
     assert limiter.allow("10.0.0.1", now=110.0) is True
     assert limiter.allow("10.0.0.1", now=120.0) is False
     assert limiter.allow("10.0.0.1", now=161.0) is True
+
+
+def test_sliding_window_rate_limiter_caps_active_client_memory():
+    limiter = SlidingWindowRateLimiter(max_requests=2, window_seconds=60.0, max_tracked_clients=3)
+    for index in range(10):
+        assert limiter.allow(f"10.0.0.{index}", now=100.0) is True
+    assert len(limiter._hits) == 3
+
+
+def test_extract_client_ip_uses_rightmost_forwarded_hop():
+    scope = {
+        "headers": [
+            (b"cf-connecting-ip", b"198.51.100.99"),
+            (b"x-forwarded-for", b"1.2.3.4, 203.0.113.55"),
+        ],
+        "client": ("127.0.0.1", 12345),
+    }
+    assert extract_client_ip(scope, trust_cloudflare=False) == "203.0.113.55"
+    assert extract_client_ip(scope, trust_cloudflare=True) == "198.51.100.99"

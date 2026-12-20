@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = "http://localhost:3000"
     MAX_REQUEST_BODY_BYTES: int = 65536
     RATE_LIMIT_REQUESTS_PER_MINUTE: int = 120
+    TRUST_CLOUDFLARE_HEADERS: bool = False
 
     @property
     def is_local_environment(self) -> bool:

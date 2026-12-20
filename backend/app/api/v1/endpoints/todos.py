@@ -41,7 +41,7 @@ def get_todos(
             to_date=to_date,
             include_undated=include_undated,
         )
-    return TodoService.get_todos(db=db, user_id=str(profile.id))
+    return TodoQueries.list_todos(db=db, user_id=str(profile.id))
 
 
 @router.post("/", response_model=TodoResponse)

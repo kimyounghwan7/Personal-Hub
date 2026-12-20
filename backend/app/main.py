@@ -68,6 +68,7 @@ def create_app(app_settings: Settings = settings) -> FastAPI:
         RequestGuardMiddleware,
         max_body_bytes=app_settings.MAX_REQUEST_BODY_BYTES,
         requests_per_minute=app_settings.RATE_LIMIT_REQUESTS_PER_MINUTE,
+        trust_cloudflare_headers=app_settings.TRUST_CLOUDFLARE_HEADERS,
     )
     application.add_middleware(
         CORSMiddleware,

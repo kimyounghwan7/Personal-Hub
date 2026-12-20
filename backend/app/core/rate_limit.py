@@ -1,6 +1,6 @@
 import json
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from typing import Any, Awaitable, Callable
 
 ASGIReceive = Callable[[], Awaitable[dict[str, Any]]]
@@ -10,22 +10,24 @@ ASGIApp = Callable[[dict[str, Any], ASGIReceive, ASGISend], Awaitable[None]]
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 MAX_TRACKED_CLIENTS = 10000
 RATE_LIMIT_EXEMPT_PATHS = {"/", "/health"}
+BODYLESS_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 
-def extract_client_ip(scope: dict[str, Any]) -> str:
+def extract_client_ip(scope: dict[str, Any], *, trust_cloudflare: bool = False) -> str:
     headers = {
         key.decode("latin1").lower(): value.decode("latin1").strip()
         for key, value in scope.get("headers", [])
     }
-    cloudflare_ip = headers.get("cf-connecting-ip")
-    if cloudflare_ip:
-        return cloudflare_ip
+    if trust_cloudflare:
+        cloudflare_ip = headers.get("cf-connecting-ip")
+        if cloudflare_ip:
+            return cloudflare_ip
 
     forwarded_for = headers.get("x-forwarded-for")
     if forwarded_for:
-        first_hop = forwarded_for.split(",", 1)[0].strip()
-        if first_hop:
-            return first_hop
+        hops = [hop.strip() for hop in forwarded_for.split(",") if hop.strip()]
+        if hops:
+            return hops[-1]
 
     client = scope.get("client")
     if isinstance(client, (tuple, list)) and client:
@@ -49,19 +51,33 @@ async def send_json_error(send: ASGISend, status_code: int, detail: str) -> None
 
 
 class SlidingWindowRateLimiter:
-    def __init__(self, max_requests: int, window_seconds: float = RATE_LIMIT_WINDOW_SECONDS) -> None:
+    def __init__(
+        self,
+        max_requests: int,
+        window_seconds: float = RATE_LIMIT_WINDOW_SECONDS,
+        max_tracked_clients: int = MAX_TRACKED_CLIENTS,
+    ) -> None:
         self.max_requests = max(1, max_requests)
         self.window_seconds = window_seconds
-        self._hits: dict[str, deque[float]] = {}
+        self.max_tracked_clients = max(1, max_tracked_clients)
+        self._hits: OrderedDict[str, deque[float]] = OrderedDict()
 
     def allow(self, client_key: str, now: float | None = None) -> bool:
         current_time = time.monotonic() if now is None else now
         cutoff = current_time - self.window_seconds
 
-        if len(self._hits) >= MAX_TRACKED_CLIENTS and client_key not in self._hits:
+        if client_key not in self._hits and len(self._hits) >= self.max_tracked_clients:
             self._prune_expired(cutoff)
+            while len(self._hits) >= self.max_tracked_clients:
+                self._hits.popitem(last=False)
 
-        bucket = self._hits.setdefault(client_key, deque())
+        bucket = self._hits.get(client_key)
+        if bucket is None:
+            bucket = deque()
+            self._hits[client_key] = bucket
+        else:
+            self._hits.move_to_end(client_key)
+
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()
 
@@ -86,9 +102,11 @@ class RequestGuardMiddleware:
         *,
         max_body_bytes: int,
         requests_per_minute: int,
+        trust_cloudflare_headers: bool = False,
     ) -> None:
         self.app = app
         self.max_body_bytes = max(1024, max_body_bytes)
+        self.trust_cloudflare_headers = trust_cloudflare_headers
         self.rate_limiter = SlidingWindowRateLimiter(max_requests=requests_per_minute)
 
     async def __call__(
@@ -110,10 +128,17 @@ class RequestGuardMiddleware:
         method = str(scope.get("method", "")).upper()
         path = str(scope.get("path", ""))
         if method != "OPTIONS" and path not in RATE_LIMIT_EXEMPT_PATHS:
-            client_ip = extract_client_ip(scope)
+            client_ip = extract_client_ip(
+                scope,
+                trust_cloudflare=self.trust_cloudflare_headers,
+            )
             if not self.rate_limiter.allow(client_ip):
                 await send_json_error(send, 429, "Too many requests")
                 return
+
+        if method in BODYLESS_METHODS:
+            await self.app(scope, receive, send)
+            return
 
         await self._forward_with_body_limit(scope, receive, send)
 
@@ -158,6 +183,6 @@ class RequestGuardMiddleware:
             if not body_sent:
                 body_sent = True
                 return {"type": "http.request", "body": full_body, "more_body": False}
-            return {"type": "http.disconnect"}
+            return await receive()
 
         await self.app(scope, replay_receive, send)

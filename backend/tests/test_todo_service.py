@@ -11,21 +11,23 @@ from app.services.todo_queries import MAX_TODOS_PER_USER, TodoQueries
 from app.services.todo_service import TodoService
 
 
-def test_get_todos():
+def test_list_todos_uses_todo_queries_with_deterministic_order():
     mock_db = MagicMock()
     user_id = "test_user_id"
 
     mock_query = mock_db.query.return_value
     mock_filter = mock_query.filter.return_value
-    mock_limit = mock_filter.limit.return_value
+    mock_order = mock_filter.order_by.return_value
+    mock_limit = mock_order.limit.return_value
     mock_limit.all.return_value = [Todo(id="todo_1", title="Test Todo", user_id=user_id)]
 
-    todos = TodoService.get_todos(mock_db, user_id)
+    todos = TodoQueries.list_todos(mock_db, user_id)
 
     assert len(todos) == 1
     assert todos[0].title == "Test Todo"
     mock_db.query.assert_called_once_with(Todo)
-    mock_filter.limit.assert_called_once_with(MAX_TODOS_PER_USER)
+    mock_filter.order_by.assert_called_once()
+    mock_order.limit.assert_called_once_with(MAX_TODOS_PER_USER)
 
 
 def test_list_calendar_todos_with_date_range():
@@ -35,14 +37,15 @@ def test_list_calendar_todos_with_date_range():
     mock_query = mock_db.query.return_value
     mock_base_filter = mock_query.filter.return_value
     mock_range_filter = mock_base_filter.filter.return_value
-    mock_limit = mock_range_filter.limit.return_value
+    mock_order = mock_range_filter.order_by.return_value
+    mock_limit = mock_order.limit.return_value
     mock_limit.all.return_value = [
         Todo(
             id="todo_span",
             title="Span Task",
             user_id=user_id,
             started_on=date(2026, 10, 20),
-            due_date=datetime(2026, 10, 25, 9, 0, tzinfo=timezone.utc),
+            due_date=datetime(2026, 11, 2, 9, 0, tzinfo=timezone.utc),
             category="Infra",
         )
     ]
@@ -58,6 +61,7 @@ def test_list_calendar_todos_with_date_range():
     assert len(results) == 1
     assert results[0].category == "Infra"
     assert results[0].started_on == date(2026, 10, 20)
+    mock_range_filter.order_by.assert_called_once()
     mock_limit.all.assert_called_once()
 
 
@@ -108,11 +112,27 @@ def test_todo_schema_rejects_oversized_title_invalid_status_and_inverted_dates()
         TodoUpdate(status="invalid-status")
 
     with pytest.raises(ValidationError):
+        TodoCreate(title="Null Priority", priority=None)
+
+    with pytest.raises(ValidationError):
+        TodoCreate(title="Null Category", category=None)
+
+    with pytest.raises(ValidationError):
+        TodoUpdate(priority=None)
+
+    with pytest.raises(ValidationError):
+        TodoUpdate(category=None)
+
+    with pytest.raises(ValidationError):
         TodoCreate(
             title="Inverted Span",
             started_on=date(2026, 10, 28),
             due_date="2026-10-25T09:00:00Z",
         )
+
+    naive_todo = TodoCreate(title="Naive Due", due_date=datetime(2026, 10, 25, 9, 0))
+    assert naive_todo.due_date is not None
+    assert naive_todo.due_date.tzinfo == timezone.utc
 
 
 def test_update_todo_changes_status():

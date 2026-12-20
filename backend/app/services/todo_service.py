@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-from typing import List
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -12,16 +11,6 @@ MAX_TOTAL_TODOS_PER_USER = 2000
 
 
 class TodoService:
-    @staticmethod
-    def get_todos(db: Session, user_id: str, limit: int = MAX_TODOS_PER_USER) -> List[Todo]:
-        bounded_limit = max(1, min(limit, MAX_TODOS_PER_USER))
-        return (
-            db.query(Todo)
-            .filter(Todo.user_id == user_id, Todo.deleted_at.is_(None))
-            .limit(bounded_limit)
-            .all()
-        )
-
     @staticmethod
     def create_todo(db: Session, user_id: str, todo_in: TodoCreate) -> Todo:
         existing_count = db.query(Todo).filter(Todo.user_id == user_id, Todo.deleted_at.is_(None)).count()
@@ -58,15 +47,16 @@ class TodoService:
             raise HTTPException(status_code=404, detail="Todo not found")
 
         payload = todo_in.model_dump(exclude_unset=True)
+        next_started_on = payload["started_on"] if "started_on" in payload else db_todo.started_on
+        next_due_date = payload["due_date"] if "due_date" in payload else db_todo.due_date
+        if next_started_on and next_due_date and next_started_on > next_due_date.date():
+            raise HTTPException(
+                status_code=400,
+                detail="started_on cannot be later than due_date",
+            )
+
         for field_name, field_value in payload.items():
             setattr(db_todo, field_name, field_value)
-
-        if db_todo.started_on and db_todo.due_date:
-            if db_todo.started_on > db_todo.due_date.date():
-                raise HTTPException(
-                    status_code=400,
-                    detail="started_on cannot be later than due_date",
-                )
 
         db.commit()
         db.refresh(db_todo)

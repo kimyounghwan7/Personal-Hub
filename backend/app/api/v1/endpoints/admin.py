@@ -7,7 +7,12 @@ from app.core.security import get_current_admin_profile
 from app.db.database import get_db
 from app.models.profile import Profile
 from app.schemas.user import UserResponse
-from app.services.admin_service import DEFAULT_ADMIN_USERS_LIMIT, MAX_ADMIN_USERS_LIMIT, AdminService
+from app.services.admin_queries import (
+    DEFAULT_ADMIN_USERS_LIMIT,
+    MAX_ADMIN_USERS_LIMIT,
+    AdminQueries,
+)
+from app.services.admin_service import AdminService
 
 router = APIRouter()
 
@@ -20,7 +25,7 @@ def get_all_users(
     db: Session = Depends(get_db),
 ) -> List[Profile]:
     """Retrieve users with bounded pagination. Admin only."""
-    return AdminService.get_all_users(db=db, limit=limit, offset=offset)
+    return AdminQueries.list_users(db=db, limit=limit, offset=offset)
 
 
 @router.delete("/users/{target_user_id}")
