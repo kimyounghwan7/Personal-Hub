@@ -42,26 +42,20 @@ flowchart LR
 
 | 디렉토리 | 무엇 |
 |---|---|
-| `frontend/` | Next.js 14 App Router(TypeScript, Tailwind CSS) — `src/middleware.ts`(세션 쿠키 갱신) · `src/app/`(라우트 및 서버 가드) · `src/components/`(클라이언트 화면) · `src/lib/`(`api.ts`, `supabase.ts`, `supabase-server.ts`) |
-| `backend/` | FastAPI + SQLAlchemy 2.0 + Alembic — `app/main.py`(진입점·CORS) · `app/core/`(`config.py`, `security.py` JWT/RBAC) · `app/api/v1/endpoints/`(얇은 라우터) · `app/services/`(비즈니스 로직) · `app/models/`(ORM) · `app/schemas/`(Pydantic v2) · `tests/`(`pytest`) |
-| `tools/` | 문서 · 코드 모양 자동 검사 도구 (`docs_check.py`, `code_shape.py`, `comment_guard.py`, `shape_guard.py`) |
+| `frontend/` | Next.js 14 App Router(TypeScript, Tailwind CSS) — `src/middleware.ts` · `src/app/`(얇은 라우트·서버 가드) · `src/components/{ui,molecules,layout}/`(Atoms·Molecules·셸) · `src/features/{landing,auth,todos,admin}/`(Organisms·도메인 훅) · `src/providers/` · `src/lib/` |
+| `backend/` | FastAPI + SQLAlchemy 2.0 + Alembic — `pyproject.toml`(`ruff`·`mypy`·`pytest`) · `app/main.py` · `app/core/`(`config.py`, `security.py`, `rate_limit.py`) · `app/api/v1/endpoints/` · `app/services/` · `app/models/` · `app/schemas/` · `tests/` |
+| `tools/` | 통합 품질 게이트 및 자동 검사 도구 (`quality_check.py`, `check_no_env_secrets.sh`, `docs_check.py`, `code_shape.py`, `comment_guard.py`, `shape_guard.py`) |
 | `docs/` | 확정 정본 문서(`status.md`, `decisions.md`, `runbooks/`, `lessons/`) 및 사실 기록(`reports/`) |
 | `drafts/` (git 무시) | 미정 초안 · 선택지 · 임시 분석 문서 |
 
 ## 검증
 
 ```bash
-# 문서 검사 (링크 · 색인 · 머리 두 줄 · 결정 번호 · mermaid 렌더)
-python3 tools/docs_check.py
+# 전체 통합 품질 게이트 (문서 · 시크릿 · 코드모양 · 백엔드 ruff/mypy/pytest · 프론트 lint/tsc/tokens/vitest)
+python3 tools/quality_check.py
 
-# 백엔드 Python 코드 모양 검사 (단순 감싸기 · 깊은 들여쓰기 · 주석 규칙 · 예외 분기)
-python3 tools/code_shape.py backend/app
-
-# 백엔드 단위 시험 (uv run 사용 — .venv 직접 호출 금지)
-cd backend && ENVIRONMENT=local PYTHONPATH=. uv run --no-project --python 3.11 --with-requirements requirements.txt pytest tests/
-
-# 프론트엔드 린트 및 타입/빌드 확인
-cd frontend && npm run lint
+# 프론트엔드 단독 검증 (ESLint 0경고 · tsc · 테마 토큰 가드 · Vitest)
+cd frontend && npm run verify
 ```
 
 빌드(`docker compose up --build`, `next build`) · DB 스키마 변경(`alembic upgrade head`) · 외부 클라우드 배포는 사용자 허락을 받고 실행한다. 에러가 없다고 정상이 아니다 — 종료 코드와 실제 응답·스키마 결과로 판정한다.

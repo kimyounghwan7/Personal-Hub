@@ -89,5 +89,5 @@ flowchart TD
 2. **실제 Next.js 프론트엔드 코드 반영 (`frontend-dev` Flash 3.8 작성)**:
    - 신규 아톰: [`chip.tsx`](../../frontend/src/components/ui/chip.tsx), [`segmented-toggle.tsx`](../../frontend/src/components/ui/segmented-toggle.tsx)
    - 교정 아톰: [`button.tsx`](../../frontend/src/components/ui/button.tsx), [`card.tsx`](../../frontend/src/components/ui/card.tsx), [`input.tsx`](../../frontend/src/components/ui/input.tsx), [`badge.tsx`](../../frontend/src/components/ui/badge.tsx)
-   - 화면 적용: [`page.tsx` (Landing Page)](../../frontend/src/app/page.tsx), [`TodosPageClient.tsx`](../../frontend/src/components/TodosPageClient.tsx), [`MonthCalendarGrid.tsx`](../../frontend/src/components/todos/MonthCalendarGrid.tsx)
+   - 화면 적용: [`page.tsx` (Landing Page)](../../frontend/src/app/page.tsx), [`TodosWorkspace.tsx`](../../frontend/src/features/todos/TodosWorkspace.tsx)(구 `TodosPageClient.tsx`), [`MonthCalendarGrid.tsx`](../../frontend/src/features/todos/MonthCalendarGrid.tsx)(2026-12-20 아토믹 디렉토리 재편 ARCH-6으로 `features/todos/` 로 이관됨)
    - 린트 및 타입체크: `docker compose exec -T frontend npm run lint` (`rc=0`), `docker compose exec -T frontend npx tsc --noEmit` (`rc=0`).

@@ -27,6 +27,7 @@
 | **WF-7** | 본문이 다른 함수 호출 하나뿐인 단순 감싸기(래퍼) 함수를 늘리지 않으며, 편집 직후 `.claude/hooks/shape-guard.sh`(`tools/shape_guard.py`)로 검사한다 | 과도한 래퍼 함수 파편화는 코드 가독성과 추적성을 떨어뜨린다 | 2026-10-25 | decided |
 | **WF-8** | 단계 완료 시 `code-reviewer` · `auth-security-reviewer` · `docs-reviewer` · `verifier` 서브에이전트로 검증하며, 리뷰어는 최대 2회차까지만 수정 확인하고 3회차 이상은 STOP 한다 | 무한 리뷰 루프로 인한 턴 지연을 막으면서 치명적 보안·품질 결함만 정확히 잡는다 | 2026-10-25 | decided |
 | **WF-9** | 구현 에이전트를 모델별로 분리해 백엔드는 **Gemini 4 Argon** 기반 `backend-dev`(`Model="inherit"`), 프론트엔드는 **Gemini 3.8 Flash** 기반 `frontend-dev`(`Model="flash"`), 단독 HTML 디자인 목업은 **Gemini 3.8 Flash** 기반 `html-mockup-writer`(`Model="flash"`)에 맡기며, 백엔드/DB 규칙 승격 시 `test_architecture_harness.py` + Red-check 를 동반한다 | 보안·트랜잭션·스키마 정합성이 중요한 백엔드는 상위 추론 모델(Argon)로 엄격히 다루고, UI 컴포넌트와 단독 HTML 목업은 경량 고속 모델(Flash 3.8)로 빠르게 처리해 속도와 비용 효율을 함께 높인다 | 2026-10-25 | decided |
+| **WF-10** | `model-hub` 수준의 다층 품질 게이트(`backend/pyproject.toml` `ruff` + `mypy` + 전수 아키텍처 하네스, `frontend` `next lint --max-warnings=0` + `tsc --noEmit` + `check-theme-tokens.sh` + `vitest`, 저장소 `tools/check_no_env_secrets.sh` + `tools/quality_check.py` + `.github/workflows/ci.yml`)를 표준 검증 파이프라인으로 고정한다 | 로컬 훅과 수동 실행만으로는 타입·보안·토큰 이탈·시크릿 커밋을 배포 전에 빠짐없이 막기 어렵다 | 2026-12-20 | decided |
 
 ---
 
@@ -38,6 +39,7 @@
 | **CS-2** | 도메인 연결 시 Cloudflare 무료 DNS Proxy(WAF)를 앞단에 두어 DDoS 방어 및 `/api/*` 경로 Rate Limiting 을 서버 도달 전에 적용한다 | 공격 트래픽이 백엔드 컨테이너와 DB 커넥션을 직접 소모하는 것을 막는다 | 2026-10-25 | decided |
 | **CS-3** | 모든 백엔드 입력 스키마 문자열 필드에 `max_length` 상한을 두고 목록 조회 쿼리에 건수 상한을 둔다 | 대용량 페이로드 주입으로 인한 DB 용량(500MB 한도) 및 메모리 고갈을 차단한다 | 2026-10-25 | decided |
 | **CS-4** | 백엔드 인증은 `SUPABASE_JWT_SECRET` 로컬 서명/클레임 검증을 사용하고, 프로덕션(`ENVIRONMENT=production`)에서는 외부 Supabase Auth API Fallback(`ALLOW_SUPABASE_AUTH_FALLBACK=False`)을 엄격히 금지한다 | 매 요청마다 외부 Auth API 를 호출하면 지연 시간 증가와 위조 토큰 공격 시 API 한도 소진이 발생한다 | 2026-10-25 | decided |
+| **CS-5** | 프로덕션 보안 경계를 앱 단에서도 이중 방어한다 — 프로덕션 CSP `'unsafe-eval'` · `localhost` 제거 및 `frame-ancestors 'none'`, 프로덕션 CORS `FRONTEND_URL` 단일 허용 · OpenAPI 비활성 · 설정 Fail-Fast(`len(SUPABASE_JWT_SECRET)>=32`, `ALLOW_SUPABASE_AUTH_FALLBACK=False`), 요청 본문 상한(64KB) + 슬라이딩 윈도우 Rate Limit, 백슬래시 오픈 리다이렉트 차단, 미사용 Google Calendar OAuth 스코프 제거, 관리자 서버 가드 Fail-Closed, 사용자당 총 To-Do 행(소프트삭제 포함) 상한 | Cloudflare WAF 앞단 우회나 설정 실수 시에도 앱 자체에서 XSS · 오픈 리다이렉트 · 대용량/과다 요청 · DB 고갈 · 비인가 UI 노출을 원천 차단한다 | 2026-12-20 | decided |
 
 ---
 
@@ -50,4 +52,5 @@
 | **ARCH-3** | 백엔드 컨테이너 배포 플랫폼은 **Render**(Free 또는 Starter 고정형 단일 인스턴스, Auto-scaling 비활성)로 확정한다 | GitHub 연동 배포가 단순하고 무제한 종량제 오토스케일링이 없어 과금 폭탄 위험을 원천 차단할 수 있다 | 2026-10-25 | decided |
 | **ARCH-4** | 프론트엔드 UI 는 배포 전에 **`shadcn/ui`**(Radix UI + Tailwind CSS 기반)를 도입하여 컴포넌트를 표준화하고 로컬 기능 점검을 마친 뒤 배포한다 | 일관된 다크 테마 디자인 토큰과 접근성이 검증된 부품(`Button`, `Input`, `Card`, `Badge`, `Table`, `Checkbox`)으로 화면 완성도를 높인 뒤 배포한다 | 2026-10-25 | decided |
 | **ARCH-5** | To-Do + 캘린더 워크스페이스는 **Tone 3 무채색 화이트/슬레이트(`#F4F6F8` / `#FFFFFF` / `#E5E8EB`) 바탕에 진한 그린 Primary(`#18865B`) + 파스텔 그린 틴트(`#E6F4EE`)** 및 네이버페이 부동산(`fin.land.naver.com`) 스타일의 상단 알약형 필터 바 · 좌우 분할 도킹 패널 구조를 기본으로 하며, 백엔드는 멀티데이 일정(`started_on ~ due_date`), 카테고리(`VARCHAR + Literal`), 소프트 삭제 3종 세트(`S7`) 및 읽기/쓰기 분리(`todo_queries.py` / `todo_service.py`)를 채택한다 | 배경과 카드에서 녹색기를 완전히 빼 가독성을 높이고 버튼·일정 막대에만 선명한 그린과 파스텔 틴트를 집중시키며, `model-hub` 의 캘린더 Span Bar · 백엔드/DB 규칙(`P/R/C`, `S1~S8`)과 결합해 완성도를 높인다 | 2026-10-25 | decided |
+| **ARCH-6** | 프론트엔드는 `awesome-design-md` 의 `linear.app/DESIGN.md` 구조 규칙(4px 간격 · 600/400 타이포 위계 · 단일 강조 절제 · 빈 상태 기준)과 **파스텔 연두색 Primary(`#9EE07A` + 딥 포레스트 차콜 텍스트 `#182F13` AAA 대비, 파스텔 연두 틴트 `#EAF8E1` / `#BEE9A6`) · 오각형(`BrandMark`, `app/icon.svg`) 브랜드 아이덴티티**, 그리고 아토믹 4층(`components/ui` Atoms → `components/molecules` Molecules → `features/{landing,auth,todos,admin}` Organisms/훅 → `app/` 얇은 진입점, `components/layout/`, `providers/`)으로 디렉토리를 구분하고 `ui/` 포함 전 컴포넌트에서 시맨틱 토큰 외 Raw HEX 클래스를 금지한다 | 파스텔 연두 Primary 의 가독성(딥 차콜 텍스트 대비 10.7:1)과 오각형 기하학 아이덴티티로 화면 완성도를 끌어올리고, 평평한 거대 파일과 Raw HEX 파편화를 원천 제거한다 | 2026-12-20 | decided |
 

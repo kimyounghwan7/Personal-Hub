@@ -1,0 +1,102 @@
+name: ci
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  infra-docs:
+    name: infra · docs · secrets · shape
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: No env secrets in git (selftest + scan)
+        run: |
+          bash tools/check_no_env_secrets.sh --selftest
+          bash tools/check_no_env_secrets.sh
+
+      - name: Docs links, index, headers, decision IDs
+        run: python3 tools/docs_check.py --no-mermaid
+
+      - name: Backend code shape inspection
+        run: python3 tools/code_shape.py backend/app
+
+  backend:
+    name: backend · ruff · mypy · pytest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Ruff lint & format check
+        run: |
+          uv run --no-project --python 3.11 --with ruff ruff check app tests
+          uv run --no-project --python 3.11 --with ruff ruff format --check app tests
+
+      - name: Mypy typecheck
+        env:
+          ENVIRONMENT: local
+          PYTHONPATH: .
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_KEY: ci-dummy-key
+          SUPABASE_JWT_SECRET: dummy_secret_for_local_dev
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: uv run --no-project --python 3.11 --with-requirements requirements.txt --with mypy mypy app
+
+      - name: Pytest & architecture harness
+        env:
+          ENVIRONMENT: local
+          PYTHONPATH: .
+          SUPABASE_URL: https://example.supabase.co
+          SUPABASE_KEY: ci-dummy-key
+          SUPABASE_JWT_SECRET: dummy_secret_for_local_dev
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: uv run --no-project --python 3.11 --with-requirements requirements.txt pytest tests/ -q
+
+  frontend:
+    name: frontend · lint · tsc · tokens · vitest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Theme tokens & suppression guard (selftest + scan)
+        run: |
+          bash scripts/check-theme-tokens.sh --selftest
+          bash scripts/check-theme-tokens.sh
+
+      - name: ESLint (zero warnings)
+        run: npm run lint
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Vitest unit tests
+        run: npm test
