@@ -1,6 +1,6 @@
 # 과금 폭탄 방지 배포 및 도메인 연결 절차
 
-2026-10-25 · 상태: **현행** · 관련: [runbooks 색인](README.md) · [과금 폭탄 위험 교훈](../lessons/cloud-billing-shock-points.md) · [점검 및 아키텍처 보고서](../reports/2026-10-25_project-inspection-and-cost-architecture.md)
+2026-12-20 · 상태: **현행** · 관련: [runbooks 색인](README.md) · [과금 폭탄 위험 교훈](../lessons/cloud-billing-shock-points.md) · [점검 및 아키텍처 보고서](../reports/2026-10-25_project-inspection-and-cost-architecture.md) · [render.yaml](../../render.yaml)
 
 웹서버를 실제 도메인에 연결해 배포하면서 **무제한 종량제 과금 폭탄을 원천 차단(Hard Cap, 결정 CS-1 · CS-2)** 하는 단계별 절차다.
 
@@ -23,26 +23,26 @@ flowchart TB
    - `Redirect URLs`: `https://내도메인.com/**`, `http://localhost:3000/**` 추가.
 3. 가입 승인제(결정 ARCH-1)가 동작하므로, 외부인이 임의 가입하더라도 관리자(`ADMIN_EMAIL`)가 승인하기 전까지는 `Todos` 테이블 쓰기 API(`POST /api/v1/todos/`)가 `403 Forbidden` 으로 차단된다.
 
-### 2.2. Backend 호스팅 (Render 또는 Fly.io)
-1. 배포 단위는 `backend/` 디렉토리의 `Dockerfile` 로 설정한다.
-2. **Auto-scaling(자동 확장)을 반드시 끈다(인스턴스 수 = 1 고정, 결정 CS-1)**.
-3. 환경변수 등록 (절대 프론트엔드에 노출하지 않는 비밀키 포함):
-   - `ENVIRONMENT=production`
-   - `SUPABASE_URL=https://<프로젝트ID>.supabase.co`
-   - `SUPABASE_KEY=<service_role 비밀키>`
-   - `SUPABASE_JWT_SECRET=<JWT Secret>`
-   - `ALLOW_SUPABASE_AUTH_FALLBACK=false` (결정 CS-4)
-   - `DATABASE_URL=postgresql://postgres.<프로젝트ID>:<인코딩된비밀번호>@aws-0-ap-northeast-2.pooler.supabase.com:6543/postgres`
-   - `FRONTEND_URL=https://내도메인.com`
-   - `ADMIN_EMAIL=<관리자 이메일>`
+### 2.2. Backend 호스팅 (Render — Blueprint `render.yaml` 사용, 결정 ARCH-3)
+1. 저장소 루트의 [`render.yaml`](../../render.yaml) 을 사용하면 `runtime: docker`, `plan: free`(단일 고정 인스턴스, Auto-scaling 비활성, 결정 CS-1), `region: singapore`, `rootDir: backend`, `dockerfilePath: ./Dockerfile`(`prod` 스테이지), `healthCheckPath: /` 와 안전 기본값(`ENVIRONMENT=production`, `ALLOW_SUPABASE_AUTH_FALLBACK=false`, `MAX_REQUEST_BODY_BYTES=65536`, `RATE_LIMIT_REQUESTS_PER_MINUTE=120`)이 자동 적용된다.
+2. Render 대시보드에서 **New + > Blueprint** 를 선택하고 GitHub 저장소(`kimyounghwan7/Personal-Hub`, `main` 브랜치)를 연결한 뒤, `sync: false` 로 표시된 6개 환경변수만 입력한다(비밀키는 절대 프론트엔드에 넣지 않는다):
+   - `SUPABASE_URL`: 로컬 `.env` 의 `SUPABASE_URL`
+   - `SUPABASE_KEY`: 로컬 `.env` 의 `SUPABASE_KEY` (`service_role` 비밀키)
+   - `SUPABASE_JWT_SECRET`: 로컬 `.env` 의 `SUPABASE_JWT_SECRET` (프로덕션 32자 이상 필수, 결정 CS-5)
+   - `DATABASE_URL`: 로컬 `.env` 의 Supabase Pooler `DATABASE_URL`
+   - `ADMIN_EMAIL`: 관리자 이메일
+   - `FRONTEND_URL`: 초기에는 임시 값(예: `https://personal-hub.vercel.app`)을 두고, Vercel 배포 URL 이 확정된 직후 정확한 주소(끝 `/` 제외)로 갱신한다.
 
 ### 2.3. Frontend 호스팅 (Vercel Hobby)
-1. Root Directory 를 `frontend` 로 지정한다.
-2. **Hobby(무료) 플랜**을 유지한다(한도 초과 시 과금 대신 일시 정지됨).
-3. 환경변수 등록 (공개 가능한 3개만 등록하며, `SUPABASE_KEY` 나 `DATABASE_URL` 은 절대 넣지 않는다):
-   - `NEXT_PUBLIC_SUPABASE_URL=https://<프로젝트ID>.supabase.co`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon 공개키>`
-   - `NEXT_PUBLIC_API_URL=https://api.내도메인.com`
+1. Vercel 대시보드에서 **Add New... > Project** 로 GitHub 저장소(`kimyounghwan7/Personal-Hub`)를 가져오고, **Root Directory** 를 `frontend` 로 지정한다.
+2. **Hobby(무료) 플랜**을 유지한다(한도 초과 시 과금 대신 일시 정지됨, 결정 CS-1).
+3. **Environment Variables** 에 공개 가능한 3개만 등록한다(`SUPABASE_KEY` 나 `DATABASE_URL` 은 절대 넣지 않는다):
+   - `NEXT_PUBLIC_SUPABASE_URL`: 로컬 `.env` 의 `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: 로컬 `.env` 의 `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_API_URL`: 2.2 단계에서 발급된 Render 서비스 URL (예: `https://personal-hub-api.onrender.com`, 끝 `/` 제외)
+4. 배포 완료 후 발급된 Vercel URL(`https://<프로젝트명>.vercel.app`)을 아래 두 곳에 반영한다:
+   - Render `personal-hub-api` > Environment > `FRONTEND_URL` 갱신 후 재배포
+   - Supabase > Authentication > URL Configuration > `Site URL` 및 `Redirect URLs`(`https://<프로젝트명>.vercel.app/**`) 추가
 
 ### 2.4. 도메인 구매 및 Cloudflare 앞단 방어선 연결 (결정 CS-2)
 1. 도메인 등록기관(Cloudflare Registrar, 가비아, Namecheap 등)에서 도메인을 구매한다.
