@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import TodosPageClient from '@/components/TodosPageClient';
+import TodosWorkspace from '@/features/todos/TodosWorkspace';
 import { buildLoginPath } from '@/lib/auth-paths';
 import { getServerUser } from '@/lib/supabase-server';
 
@@ -10,5 +10,5 @@ export default async function TodosPage() {
     redirect(buildLoginPath('/todos'));
   }
 
-  return <TodosPageClient />;
+  return <TodosWorkspace />;
 }

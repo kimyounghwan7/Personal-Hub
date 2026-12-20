@@ -1,16 +1,17 @@
 "use client";
 
 import { CalendarDays, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { EmptyState } from '@/components/molecules/EmptyState';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { SegmentedToggle } from '@/components/ui/segmented-toggle';
 import {
   buildMonthWeekRows,
   extractIsoDatePart,
   formatIsoDate,
   isTodoOverdue,
-} from '@/components/todos/calendar-math';
-import { CalendarMode, TodoItem } from '@/components/todos/types';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { SegmentedToggle } from '@/components/ui/segmented-toggle';
+} from '@/features/todos/calendar-math';
+import { CalendarMode, TodoItem } from '@/features/todos/types';
 
 type MonthCalendarGridProps = {
   year: number;
@@ -58,25 +59,25 @@ export default function MonthCalendarGrid({
     });
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.04)] overflow-hidden">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-slate-200 bg-white">
+    <div className="rounded-xl border border-border bg-card overflow-hidden">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5 border-b border-border bg-card">
         <div className="flex items-center gap-2.5">
-          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+          <div className="flex items-center gap-1 rounded-lg border border-border bg-muted p-0.5">
             <button
               type="button"
               onClick={() => onChangeMonthOffset(-1)}
-              className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors"
+              className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card transition-colors"
               aria-label="Previous month"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <span className="px-2.5 text-sm font-bold text-slate-800 tabular-nums">
+            <span className="px-2.5 text-sm font-semibold text-foreground tabular-nums">
               {monthLabel}
             </span>
             <button
               type="button"
               onClick={() => onChangeMonthOffset(1)}
-              className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-600 hover:text-slate-900 hover:bg-slate-200/60 transition-colors"
+              className="h-7 w-7 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-card transition-colors"
               aria-label="Next month"
             >
               <ChevronRight className="h-4 w-4" />
@@ -95,17 +96,17 @@ export default function MonthCalendarGrid({
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="hidden md:flex items-center gap-3 text-[11px] text-slate-600 mr-2">
+          <div className="hidden md:flex items-center gap-3 text-[11px] text-muted-foreground mr-2">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#18865b]" />
+              <span className="h-2 w-2 rounded-full bg-primary-border" />
               진행 중
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-rose-500" />
+              <span className="h-2 w-2 rounded-full bg-destructive" />
               기한 지남
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-slate-300" />
+              <span className="h-2 w-2 rounded-full bg-border" />
               완료됨
             </span>
           </div>
@@ -124,12 +125,12 @@ export default function MonthCalendarGrid({
 
       {calendarMode === 'month' ? (
         <div>
-          <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+          <div className="grid grid-cols-7 border-b border-border bg-muted">
             {WEEKDAY_LABELS.map((dayName, dayIndex) => (
               <div
                 key={dayName}
-                className={`py-2.5 px-2 text-center text-[11px] font-semibold tracking-wider ${
-                  dayIndex >= 5 ? 'text-slate-400' : 'text-slate-600'
+                className={`py-2 px-2 text-center text-[11px] font-semibold tracking-wider ${
+                  dayIndex >= 5 ? 'text-muted-foreground/70' : 'text-muted-foreground'
                 }`}
               >
                 {dayName}
@@ -137,7 +138,7 @@ export default function MonthCalendarGrid({
             ))}
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-border/70">
             {weekRows.map((weekRow) => {
               const visibleSpanSegments = weekRow.spanSegments.filter(
                 (segment) => segment.laneIndex < 2,
@@ -153,10 +154,10 @@ export default function MonthCalendarGrid({
                         const isSelected = selectedTodoId === segment.todo.id;
 
                         const barStyleClass = isDone
-                          ? 'bg-slate-100 border-slate-200 text-slate-400 line-through'
+                          ? 'bg-muted border-border text-muted-foreground line-through'
                           : isOverdue
-                            ? 'bg-rose-50 border-rose-200 text-rose-600 font-semibold'
-                            : 'bg-[#e6f4ee] border-[#b6e2cf] text-[#126b48] font-medium';
+                            ? 'bg-destructive-soft border-destructive-border text-destructive font-semibold'
+                            : 'bg-secondary border-secondary-border text-secondary-foreground font-medium';
 
                         return (
                           <button
@@ -167,7 +168,7 @@ export default function MonthCalendarGrid({
                               gridColumn: `${segment.startCol + 1} / span ${segment.spanCols}`,
                             }}
                             className={`pointer-events-auto flex items-center justify-between gap-1.5 px-2 py-0.5 text-[11px] border rounded-md truncate transition-all hover:brightness-95 ${barStyleClass} ${
-                              isSelected ? 'ring-1 ring-[#18865b]' : ''
+                              isSelected ? 'ring-1 ring-primary-border' : ''
                             }`}
                           >
                             <span className="truncate">
@@ -175,7 +176,7 @@ export default function MonthCalendarGrid({
                               {segment.todo.title}
                             </span>
                             {isOverdue && (
-                              <span className="shrink-0 text-[10px] font-semibold text-rose-600">
+                              <span className="shrink-0 text-[10px] font-semibold text-destructive">
                                 ⚠ 지남
                               </span>
                             )}
@@ -185,7 +186,7 @@ export default function MonthCalendarGrid({
                     </div>
                   )}
 
-                  <div className="grid grid-cols-7 divide-x divide-slate-100 min-h-[108px]">
+                  <div className="grid grid-cols-7 divide-x divide-border/70 min-h-[108px]">
                     {weekRow.days.map((dayDate) => {
                       const dayIso = formatIsoDate(dayDate);
                       const isCurrentMonth = dayDate.getMonth() === monthZeroIndexed;
@@ -204,28 +205,24 @@ export default function MonthCalendarGrid({
                           onClick={() => onSelectDateIso(dayIso)}
                           className={`group p-1.5 transition-colors cursor-pointer flex flex-col justify-between ${
                             isCurrentMonth
-                              ? 'bg-white hover:bg-slate-50/70'
-                              : 'bg-slate-50/50 text-slate-400 hover:bg-slate-100/50'
-                          } ${
-                            isSelectedDate
-                              ? 'bg-[#e6f4ee]/40 ring-1 ring-inset ring-[#18865b]'
-                              : ''
-                          }`}
+                              ? 'bg-card hover:bg-muted/50'
+                              : 'bg-muted/40 text-muted-foreground hover:bg-muted/70'
+                          } ${isSelectedDate ? 'bg-secondary/45 ring-1 ring-inset ring-primary-border' : ''}`}
                         >
                           <div className="flex items-center justify-between">
                             <span
                               className={`inline-flex h-6 min-w-[24px] px-1.5 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${
                                 isToday
-                                  ? 'bg-[#18865b] text-white font-bold shadow-sm'
+                                  ? 'bg-primary text-primary-foreground border border-primary-border'
                                   : isCurrentMonth
-                                    ? 'text-slate-800'
-                                    : 'text-slate-400'
+                                    ? 'text-foreground'
+                                    : 'text-muted-foreground'
                               }`}
                             >
                               {dayDate.getDate()}
                             </span>
                             {dayPointTasks.length > 0 && (
-                              <span className="text-[10px] font-mono text-slate-400">
+                              <span className="text-[10px] font-mono text-muted-foreground">
                                 {dayPointTasks.length}건
                               </span>
                             )}
@@ -247,26 +244,26 @@ export default function MonthCalendarGrid({
                                   }}
                                   className={`w-full text-left px-1.5 py-1 rounded-md text-[11px] font-medium truncate flex items-center justify-between gap-1 border transition-all ${
                                     isDone
-                                      ? 'bg-slate-50 border-slate-200 text-slate-400 line-through'
+                                      ? 'bg-muted border-border text-muted-foreground line-through'
                                       : isOverdue
-                                        ? 'bg-rose-50 border-rose-200 text-rose-600 font-semibold'
-                                        : 'bg-[#e6f4ee] border-[#b6e2cf] text-[#126b48] hover:border-[#18865b]'
-                                  } ${isSelected ? 'ring-1 ring-[#18865b]' : ''}`}
+                                        ? 'bg-destructive-soft border-destructive-border text-destructive font-semibold'
+                                        : 'bg-secondary border-secondary-border text-secondary-foreground hover:border-primary-border'
+                                  } ${isSelected ? 'ring-1 ring-primary-border' : ''}`}
                                 >
                                   <span className="truncate flex items-center gap-1">
                                     {isDone ? (
-                                      <Check className="h-3 w-3 shrink-0 text-[#18865b]" />
+                                      <Check className="h-3 w-3 shrink-0 text-primary-ink" />
                                     ) : (
                                       <span
                                         className={`h-1.5 w-1.5 rounded-full shrink-0 ${
-                                          isOverdue ? 'bg-rose-500' : 'bg-[#18865b]'
+                                          isOverdue ? 'bg-destructive' : 'bg-primary-border'
                                         }`}
                                       />
                                     )}
                                     <span className="truncate">{todo.title}</span>
                                   </span>
                                   {isOverdue && (
-                                    <span className="shrink-0 text-[9px] font-semibold text-rose-600">
+                                    <span className="shrink-0 text-[9px] font-semibold text-destructive">
                                       지남
                                     </span>
                                   )}
@@ -275,7 +272,7 @@ export default function MonthCalendarGrid({
                             })}
 
                             {hiddenTaskCount > 0 && (
-                              <div className="text-[10px] font-medium text-[#18865b] px-1">
+                              <div className="text-[10px] font-medium text-primary-ink px-1">
                                 +{hiddenTaskCount} more
                               </div>
                             )}
@@ -290,11 +287,12 @@ export default function MonthCalendarGrid({
           </div>
         </div>
       ) : (
-        <div className="p-5 space-y-2.5 max-h-[540px] overflow-y-auto">
+        <div className="p-4 space-y-2.5 max-h-[540px] overflow-y-auto">
           {datedTodos.length === 0 ? (
-            <div className="py-12 text-center text-sm text-slate-400">
-              날짜가 지정된 할 일이 없습니다.
-            </div>
+            <EmptyState
+              icon={<CalendarDays className="h-6 w-6" />}
+              message="날짜가 지정된 할 일이 없습니다."
+            />
           ) : (
             datedTodos.map((todo) => {
               const dueIso = extractIsoDatePart(todo.due_date) ?? '';
@@ -306,19 +304,19 @@ export default function MonthCalendarGrid({
                 <div
                   key={todo.id}
                   onClick={() => onSelectTodo(todo)}
-                  className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-white hover:border-slate-300 shadow-sm cursor-pointer transition-all"
+                  className="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-border bg-card hover:border-primary/40 cursor-pointer transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <CalendarDays className="h-4 w-4 text-[#18865b] shrink-0" />
+                    <CalendarDays className="h-4 w-4 text-primary-ink shrink-0" />
                     <div className="min-w-0">
                       <div
                         className={`text-sm font-medium truncate ${
-                          isDone ? 'line-through text-slate-400' : 'text-slate-800'
+                          isDone ? 'line-through text-muted-foreground' : 'text-foreground'
                         }`}
                       >
                         {todo.title}
                       </div>
-                      <div className="text-xs text-slate-400 font-mono mt-0.5">
+                      <div className="text-xs text-muted-foreground font-mono mt-0.5">
                         {startIso && startIso !== dueIso ? `${startIso} → ${dueIso}` : dueIso}
                       </div>
                     </div>

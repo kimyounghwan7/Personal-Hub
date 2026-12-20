@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import LoginPageClient from '@/components/LoginPageClient';
+import LoginView from '@/features/auth/LoginView';
 import { normalizeNextPath } from '@/lib/auth-paths';
 import { getServerUser } from '@/lib/supabase-server';
 
@@ -15,5 +15,5 @@ export default async function LoginPage({
     redirect(nextPath);
   }
 
-  return <LoginPageClient nextPath={nextPath} />;
+  return <LoginView nextPath={nextPath} />;
 }

@@ -2,11 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Calendar, Leaf, LogIn, LogOut, ShieldCheck } from 'lucide-react';
-import { useAuth } from '@/components/AuthProvider';
+import { Calendar, LogIn, LogOut, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { BrandMark } from '@/components/ui/brand-mark';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/lib/supabase';
+import { useAuth } from '@/providers/AuthProvider';
 
 export default function Navbar() {
   const router = useRouter();
@@ -23,26 +24,28 @@ export default function Navbar() {
   const isAdminActive = pathname?.startsWith('/admin');
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur-md shadow-[0_1px_4px_rgba(15,23,42,0.03)]">
-      <div className="max-w-6xl mx-auto px-6 h-16 flex justify-between items-center">
+    <header className="fixed top-0 left-0 right-0 z-50 border-b border-border/90 bg-card/90 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex justify-between items-center">
         <Link href="/" className="group flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl border border-[#b6e2cf] bg-[#e6f4ee] flex items-center justify-center shadow-sm group-hover:bg-[#d6ede3] transition-colors">
-            <Leaf className="h-4 w-4 text-[#18865b]" />
-          </div>
-          <span className="font-extrabold text-lg tracking-tight text-[#191f28]">
-            Personal<span className="text-[#18865b]">Hub</span>
+          <BrandMark
+            size="md"
+            variant="filled"
+            className="transition-transform duration-150 group-hover:scale-105"
+          />
+          <span className="font-semibold text-[15px] tracking-tight text-foreground">
+            Personal<span className="text-primary-ink">Hub</span>
           </span>
         </Link>
 
-        <div className="flex items-center gap-2.5 text-sm font-medium">
+        <nav aria-label="Primary navigation" className="flex items-center gap-2 text-sm font-medium">
           <Button
             asChild
             variant={isTodosActive ? 'secondary' : 'ghost'}
             size="sm"
-            className="rounded-full px-3.5"
+            className="px-3"
           >
             <Link href="/todos">
-              <Calendar className="h-4 w-4 text-[#18865b]" />
+              <Calendar className="h-3.5 w-3.5 text-primary-ink" />
               Workspace
             </Link>
           </Button>
@@ -52,10 +55,10 @@ export default function Navbar() {
               asChild
               variant={isAdminActive ? 'secondary' : 'outline'}
               size="sm"
-              className="rounded-full px-3.5"
+              className="px-3"
             >
               <Link href="/admin">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#18865b]" />
+                <ShieldCheck className="h-3.5 w-3.5 text-primary-ink" />
                 Admin
               </Link>
             </Button>
@@ -63,28 +66,23 @@ export default function Navbar() {
 
           {status === 'loading' ? (
             <Badge variant="outline" className="py-1 px-3">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#18865b] animate-pulse" />
+              <span className="h-1.5 w-1.5 rounded-full bg-primary-border animate-pulse" />
               Syncing…
             </Badge>
           ) : status === 'authenticated' ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleLogout}
-              className="rounded-full px-3.5"
-            >
+            <Button variant="outline" size="sm" onClick={handleLogout} className="px-3">
               <LogOut className="h-3.5 w-3.5" />
               Logout
             </Button>
           ) : (
-            <Button asChild variant="default" size="sm" className="rounded-full px-4">
+            <Button asChild variant="default" size="sm" className="px-3.5">
               <Link href="/auth/login">
                 <LogIn className="h-3.5 w-3.5" />
                 Sign In
               </Link>
             </Button>
           )}
-        </div>
+        </nav>
       </div>
     </header>
   );

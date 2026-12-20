@@ -1,4 +1,4 @@
-import { SpanBarSegment, TodoItem, WeekRowData } from '@/components/todos/types';
+import { SpanBarSegment, TodoItem, WeekRowData } from '@/features/todos/types';
 
 export function formatIsoDate(targetDate: Date): string {
   const year = targetDate.getFullYear();
@@ -93,11 +93,11 @@ export function buildMonthWeekRows(
       });
     }
 
-    rawSegments.sort((leftSeg, rightSeg) => {
-      if (leftSeg.startCol !== rightSeg.startCol) {
-        return leftSeg.startCol - rightSeg.startCol;
+    rawSegments.sort((leftSegment, rightSegment) => {
+      if (leftSegment.startCol !== rightSegment.startCol) {
+        return leftSegment.startCol - rightSegment.startCol;
       }
-      return rightSeg.spanCols - leftSeg.spanCols;
+      return rightSegment.spanCols - leftSegment.spanCols;
     });
 
     const laneEndColumns: number[] = [];
@@ -168,7 +168,7 @@ export function buildSamplePreviewTodos(referenceDate: Date): TodoItem[] {
     {
       id: 'sample-4',
       title: '캘린더 멀티데이 Span Bar & 우측 레일 UI 통합',
-      description: '파스텔 민트(#8ee3be) 테마 기반 월간 캘린더 + 백로그 레일 설계 반영',
+      description: '시맨틱 토큰 기반 월간 캘린더 + 백로그 레일 설계 반영',
       status: 'pending',
       started_on: makeDateStr(13),
       due_date: makeDateStr(17),

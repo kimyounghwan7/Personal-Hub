@@ -28,7 +28,7 @@ export function SegmentedToggle<ValueType extends string>({
     <div
       role="group"
       className={cn(
-        'inline-flex items-center rounded-lg bg-[#f2f4f6] p-1 border border-[#e5e8eb]',
+        'inline-flex items-center rounded-lg bg-muted p-1 border border-border',
         disabled && 'opacity-50 pointer-events-none',
         className,
       )}
@@ -44,12 +44,10 @@ export function SegmentedToggle<ValueType extends string>({
             onClick={() => onChange(option.value)}
             className={cn(
               'inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-all select-none',
-              size === 'sm'
-                ? 'px-2 py-1 text-xs'
-                : 'px-2.5 py-1 text-xs sm:text-sm',
+              size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-xs sm:text-sm',
               isSelected
-                ? 'bg-[#18865b] text-white shadow-sm font-semibold'
-                : 'text-[#4e5968] hover:text-[#191f28] hover:bg-black/5',
+                ? 'bg-primary text-primary-foreground border border-primary-border shadow-xs font-semibold'
+                : 'text-muted-foreground hover:text-foreground hover:bg-card/60 border border-transparent',
             )}
           >
             {option.icon ? (

@@ -1,11 +1,20 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import type { Session } from '@supabase/supabase-js';
 import api, { isUnauthorizedError } from '@/lib/api';
 import { getSessionSnapshot, subscribeToSessionChanges } from '@/lib/supabase';
 
-type Profile = {
+export type AuthProfile = {
   id: string;
   email: string;
   role: string;
@@ -16,7 +25,7 @@ type Profile = {
 type AuthContextValue = {
   status: 'loading' | 'authenticated' | 'unauthenticated';
   session: Session | null;
-  profile: Profile | null;
+  profile: AuthProfile | null;
   profileStatus: 'idle' | 'loading' | 'ready' | 'error';
   refreshProfile: () => Promise<void>;
 };
@@ -26,7 +35,7 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthContextValue['status']>('loading');
   const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [profileStatus, setProfileStatus] = useState<AuthContextValue['profileStatus']>('idle');
   const activeSessionUserIdRef = useRef<string | null>(null);
   const lastProfileUserIdRef = useRef<string | null>(null);
@@ -36,7 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfileStatus('loading');
 
     try {
-      const response = await api.post<Profile>('/auth/profile-sync');
+      const response = await api.post<AuthProfile>('/auth/profile-sync');
       if (userId && (activeSessionUserIdRef.current !== userId || response.data.id !== userId)) {
         return;
       }

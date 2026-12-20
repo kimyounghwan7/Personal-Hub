@@ -37,26 +37,26 @@ export interface ChipProps
 function resolveChipToneClass(tone: ChipTone, active: boolean | undefined): string {
   if (active === true) {
     if (tone === 'danger') {
-      return 'bg-[#e5484d] text-white border border-[#e5484d] shadow-sm';
+      return 'bg-destructive text-destructive-foreground border border-destructive shadow-sm font-semibold';
     }
-    return 'bg-[#18865b] text-white border border-[#18865b] shadow-sm';
+    return 'bg-primary text-primary-foreground border border-primary-border shadow-sm font-semibold';
   }
 
   if (active === false) {
-    return 'bg-white text-[#4e5968] border border-[#e5e8eb] hover:bg-[#f8fafc] hover:text-[#191f28] hover:border-[#d1d6db] cursor-pointer';
+    return 'bg-card text-muted-foreground border border-border hover:bg-muted hover:text-foreground hover:border-primary-border/60 cursor-pointer';
   }
 
   switch (tone) {
     case 'primary':
     case 'success':
-      return 'bg-[#e6f4ee] text-[#126b48] border border-[#b6e2cf]';
+      return 'bg-secondary text-secondary-foreground border border-secondary-border';
     case 'warning':
-      return 'bg-amber-50 text-amber-700 border border-amber-200';
+      return 'bg-warning-soft text-warning border border-warning-border';
     case 'danger':
-      return 'bg-[#fff0f0] text-[#e5484d] border border-[#f8c9c9] font-semibold';
+      return 'bg-destructive-soft text-destructive border border-destructive-border font-semibold';
     case 'neutral':
     default:
-      return 'bg-[#f2f4f6] text-[#4e5968] border border-[#e5e8eb]';
+      return 'bg-muted text-muted-foreground border border-border';
   }
 }
 
@@ -89,14 +89,16 @@ const Chip = React.forwardRef<HTMLElement, ChipProps>(
             aria-hidden="true"
           />
         ) : null}
-        <span>{children}</span>
+        <span className="inline-flex items-center gap-1 leading-none">{children}</span>
         {count !== undefined ? (
           <span
             className={cn(
-              'ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] font-semibold tabular-nums',
+              'ml-0.5 px-1.5 rounded-full text-[11px] font-semibold tabular-nums',
               active === true
-                ? 'bg-white/25 text-white'
-                : 'bg-black/5 text-inherit',
+                ? tone === 'danger'
+                  ? 'bg-destructive-foreground/20 text-destructive-foreground'
+                  : 'bg-primary-foreground/15 text-primary-foreground'
+                : 'bg-foreground/5 text-inherit',
             )}
           >
             {count}
