@@ -6,7 +6,7 @@ import { Calendar, LogIn, LogOut, ShieldCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { BrandMark } from '@/components/ui/brand-mark';
 import { Button } from '@/components/ui/button';
-import { supabase } from '@/lib/supabase';
+import { clearCachedSession, supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function Navbar() {
@@ -15,7 +15,11 @@ export default function Navbar() {
   const { profile, profileStatus, status } = useAuth();
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } finally {
+      clearCachedSession();
+    }
     router.replace('/');
     router.refresh();
   };

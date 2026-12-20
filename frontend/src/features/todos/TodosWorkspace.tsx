@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CalendarDays, Clock, ListTodo } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Clock, ListTodo, X } from 'lucide-react';
 import { StatTile } from '@/components/molecules/StatTile';
 import { StatusCard } from '@/components/molecules/StatusCard';
 import { Badge } from '@/components/ui/badge';
@@ -9,8 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import MonthCalendarGrid from '@/features/todos/MonthCalendarGrid';
 import ScheduleMiniStrip from '@/features/todos/ScheduleMiniStrip';
+import { TodoComposerForm } from '@/features/todos/TodoComposerForm';
+import { TodoFilterToolbar } from '@/features/todos/TodoFilterToolbar';
 import { TodoListView } from '@/features/todos/TodoListView';
-import { TodoToolbarAndComposer } from '@/features/todos/TodoToolbarAndComposer';
 import UndatedBacklogRail from '@/features/todos/UndatedBacklogRail';
 import { useTodosWorkspace } from '@/features/todos/useTodosWorkspace';
 
@@ -85,6 +86,26 @@ export default function TodosWorkspace() {
           </Badge>
         </div>
 
+        {workspace.actionError ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-destructive-border bg-destructive-soft px-4 py-3 text-xs font-medium text-destructive"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{workspace.actionError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={workspace.clearActionError}
+              className="rounded-md p-1 hover:bg-destructive/10 transition-colors"
+              aria-label="Dismiss error message"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatTile
             label="Total Tasks"
@@ -120,36 +141,42 @@ export default function TodosWorkspace() {
           </Card>
         </div>
 
-        <TodoToolbarAndComposer
-          workspaceView={workspace.workspaceView}
-          onChangeWorkspaceView={workspace.setWorkspaceView}
-          filterMode={workspace.filterMode}
-          onChangeFilterMode={workspace.setFilterMode}
-          totalCount={workspace.activeDataset.length}
-          pendingCount={workspace.pendingCount}
-          completedCount={workspace.completedCount}
-          overdueCount={workspace.overdueCount}
-          hasRealTodos={workspace.todos.length > 0}
-          useSamplePreview={workspace.useSamplePreview}
-          onToggleSamplePreview={() =>
-            workspace.setUseSamplePreview((previousPreview) => !previousPreview)
-          }
-          searchQuery={workspace.searchQuery}
-          onChangeSearchQuery={workspace.setSearchQuery}
-          newTodoTitle={workspace.newTodoTitle}
-          onChangeNewTodoTitle={workspace.setNewTodoTitle}
-          newTodoStartDate={workspace.newTodoStartDate}
-          onChangeNewTodoStartDate={workspace.setNewTodoStartDate}
-          newTodoDueDate={workspace.newTodoDueDate}
-          onChangeNewTodoDueDate={workspace.setNewTodoDueDate}
-          newTodoCategory={workspace.newTodoCategory}
-          onChangeNewTodoCategory={workspace.setNewTodoCategory}
-          newTodoPriority={workspace.newTodoPriority}
-          onChangeNewTodoPriority={workspace.setNewTodoPriority}
-          onSubmitAddTodo={(event) => {
-            void workspace.handleAddTodo(event);
-          }}
-        />
+        <Card className="p-4 bg-card border-border">
+          <TodoFilterToolbar
+            workspaceView={workspace.workspaceView}
+            onChangeWorkspaceView={workspace.setWorkspaceView}
+            filterMode={workspace.filterMode}
+            onChangeFilterMode={workspace.setFilterMode}
+            counts={{
+              total: workspace.activeDataset.length,
+              pending: workspace.pendingCount,
+              completed: workspace.completedCount,
+              overdue: workspace.overdueCount,
+            }}
+            showSampleToggle={workspace.todos.length === 0}
+            useSamplePreview={workspace.useSamplePreview}
+            onToggleSamplePreview={() =>
+              workspace.setUseSamplePreview((previousPreview) => !previousPreview)
+            }
+            searchQuery={workspace.searchQuery}
+            onChangeSearchQuery={workspace.setSearchQuery}
+          />
+          <TodoComposerForm
+            title={workspace.newTodoTitle}
+            onChangeTitle={workspace.setNewTodoTitle}
+            startDate={workspace.newTodoStartDate}
+            onChangeStartDate={workspace.setNewTodoStartDate}
+            dueDate={workspace.newTodoDueDate}
+            onChangeDueDate={workspace.setNewTodoDueDate}
+            category={workspace.newTodoCategory}
+            onChangeCategory={workspace.setNewTodoCategory}
+            priority={workspace.newTodoPriority}
+            onChangePriority={workspace.setNewTodoPriority}
+            onSubmit={(event) => {
+              void workspace.handleAddTodo(event);
+            }}
+          />
+        </Card>
 
         {workspace.workspaceView === 'calendar' ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

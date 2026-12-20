@@ -3,6 +3,7 @@ import {
   buildMonthWeekRows,
   extractIsoDatePart,
   isTodoOverdue,
+  toUtcDueDateIso,
 } from '@/features/todos/calendar-math';
 import type { TodoItem } from '@/features/todos/types';
 
@@ -21,7 +22,9 @@ function makeTodo(overrides: Partial<TodoItem>): TodoItem {
 }
 
 describe('calendar-math', () => {
-  it('extracts ISO date portion from date and timestamp strings', () => {
+  it('extracts ISO date portion from date and timestamp strings consistently with toUtcDueDateIso', () => {
+    expect(toUtcDueDateIso('2026-12-20')).toBe('2026-12-20T12:00:00.000Z');
+    expect(extractIsoDatePart(toUtcDueDateIso('2026-12-20'))).toBe('2026-12-20');
     expect(extractIsoDatePart('2026-12-20T09:00:00.000Z')).toBe('2026-12-20');
     expect(extractIsoDatePart('2026-12-20')).toBe('2026-12-20');
     expect(extractIsoDatePart(null)).toBeNull();

@@ -7,6 +7,10 @@ export function formatIsoDate(targetDate: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+export function toUtcDueDateIso(dateIso: string): string {
+  return `${dateIso}T12:00:00.000Z`;
+}
+
 export function extractIsoDatePart(rawDateValue: string | null | undefined): string | null {
   if (!rawDateValue) return null;
   const trimmed = rawDateValue.trim();

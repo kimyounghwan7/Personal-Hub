@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Clock, ShieldAlert, ShieldCheck, Trash2, Users } from 'lucide-react';
+import { AlertTriangle, Check, Clock, ShieldAlert, ShieldCheck, Trash2, Users, X } from 'lucide-react';
 import { EmptyState } from '@/components/molecules/EmptyState';
 import { StatTile } from '@/components/molecules/StatTile';
 import { StatusCard } from '@/components/molecules/StatusCard';
@@ -18,22 +18,32 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import api, { isPendingApprovalError, isUnauthorizedError } from '@/lib/api';
+import api, { getApiErrorDetail, isPendingApprovalError, isUnauthorizedError } from '@/lib/api';
 import { buildLoginPath } from '@/lib/auth-paths';
+import { useAuth } from '@/providers/AuthProvider';
 
 type AdminUserRecord = {
   id: string;
   email: string;
   role: string;
   is_approved: boolean;
-  created_at: string;
+  created_at: string | null;
 };
+
+function formatJoinedDate(createdAt: string | null): string {
+  if (!createdAt) return '—';
+  const parsedDate = new Date(createdAt);
+  if (Number.isNaN(parsedDate.getTime())) return '—';
+  return parsedDate.toLocaleDateString();
+}
 
 export default function AdminDashboardView() {
   const router = useRouter();
+  const { profile: currentProfile } = useAuth();
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -43,8 +53,6 @@ export default function AdminDashboardView() {
       const response = await api.get<AdminUserRecord[]>('/admin/users');
       setUsers(response.data || []);
     } catch (requestError) {
-      console.error('Failed to fetch users:', requestError);
-
       if (isUnauthorizedError(requestError)) {
         router.replace(buildLoginPath('/admin'));
         router.refresh();
@@ -70,25 +78,35 @@ export default function AdminDashboardView() {
     if (!window.confirm('Are you sure you want to completely delete this user and all their data?')) {
       return;
     }
+    setActionError(null);
 
     try {
       await api.delete(`/admin/users/${userId}`);
       setUsers((currentUsers) => currentUsers.filter((user) => user.id !== userId));
     } catch (requestError) {
-      console.error('Failed to delete user:', requestError);
-      alert('Failed to delete user.');
+      if (isUnauthorizedError(requestError)) {
+        router.replace(buildLoginPath('/admin'));
+        router.refresh();
+        return;
+      }
+      setActionError(getApiErrorDetail(requestError) ?? 'Failed to delete user.');
     }
   };
 
   const handleApproveUser = async (userId: string) => {
+    setActionError(null);
     try {
       await api.patch(`/admin/users/${userId}/approve`);
       setUsers((currentUsers) =>
         currentUsers.map((user) => (user.id === userId ? { ...user, is_approved: true } : user)),
       );
     } catch (requestError) {
-      console.error('Failed to approve user:', requestError);
-      alert('Failed to approve user.');
+      if (isUnauthorizedError(requestError)) {
+        router.replace(buildLoginPath('/admin'));
+        router.refresh();
+        return;
+      }
+      setActionError(getApiErrorDetail(requestError) ?? 'Failed to approve user.');
     }
   };
 
@@ -96,7 +114,7 @@ export default function AdminDashboardView() {
     return (
       <div className="flex items-center justify-center min-h-screen px-4 bg-subtle-grid">
         <Badge variant="outline" className="py-2 px-4 text-sm bg-card">
-          <span className="h-2 w-2 rounded-full bg-primary animate-pulse" />
+          <span className="h-2 w-2 rounded-full bg-primary-border animate-pulse" />
           Loading admin dashboard…
         </Badge>
       </div>
@@ -119,6 +137,26 @@ export default function AdminDashboardView() {
   return (
     <div className="min-h-screen bg-subtle-grid pt-20 pb-16 px-4">
       <div className="max-w-6xl mx-auto space-y-6">
+        {actionError ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-destructive-border bg-destructive-soft px-4 py-3 text-xs font-medium text-destructive"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{actionError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="rounded-md p-1 hover:bg-destructive/10 transition-colors"
+              aria-label="Dismiss error message"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : null}
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <StatTile
             label="Registered Accounts"
@@ -175,62 +213,65 @@ export default function AdminDashboardView() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {users.map((user) => (
-                    <TableRow key={user.id}>
-                      <TableCell className="text-muted-foreground font-mono text-xs">
-                        {user.id.slice(0, 8)}...
-                      </TableCell>
-                      <TableCell className="font-medium text-foreground">{user.email}</TableCell>
-                      <TableCell>
-                        <Badge variant={user.role === 'admin' ? 'default' : 'outline'}>
-                          {user.role}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {user.is_approved ? (
-                          <Badge variant="success">
-                            <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                            Approved
+                  {users.map((user) => {
+                    const isSelfOrAdmin = user.id === currentProfile?.id || user.role === 'admin';
+                    return (
+                      <TableRow key={user.id}>
+                        <TableCell className="text-muted-foreground font-mono text-xs">
+                          {user.id.slice(0, 8)}...
+                        </TableCell>
+                        <TableCell className="font-medium text-foreground">{user.email}</TableCell>
+                        <TableCell>
+                          <Badge variant={user.role === 'admin' ? 'default' : 'outline'}>
+                            {user.role}
                           </Badge>
-                        ) : (
-                          <Badge variant="warning">
-                            <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
-                            Pending
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {new Date(user.created_at).toLocaleDateString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-2">
-                          {!user.is_approved && (
+                        </TableCell>
+                        <TableCell>
+                          {user.is_approved ? (
+                            <Badge variant="success">
+                              <span className="w-1.5 h-1.5 rounded-full bg-primary-border" />
+                              Approved
+                            </Badge>
+                          ) : (
+                            <Badge variant="warning">
+                              <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
+                              Pending
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-muted-foreground">
+                          {formatJoinedDate(user.created_at)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex justify-end gap-2">
+                            {!user.is_approved && (
+                              <Button
+                                variant="success"
+                                size="sm"
+                                onClick={() => {
+                                  void handleApproveUser(user.id);
+                                }}
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Approve
+                              </Button>
+                            )}
                             <Button
-                              variant="success"
+                              variant="destructive"
                               size="sm"
                               onClick={() => {
-                                void handleApproveUser(user.id);
+                                void handleDeleteUser(user.id);
                               }}
+                              disabled={isSelfOrAdmin}
                             >
-                              <Check className="h-3.5 w-3.5" />
-                              Approve
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
                             </Button>
-                          )}
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => {
-                              void handleDeleteUser(user.id);
-                            }}
-                            disabled={user.role === 'admin'}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
                 </TableBody>
               </Table>
             )}

@@ -7,6 +7,7 @@ import {
   extractIsoDatePart,
   formatIsoDate,
   isTodoOverdue,
+  toUtcDueDateIso,
 } from '@/features/todos/calendar-math';
 import {
   CalendarMode,
@@ -34,6 +35,17 @@ const DEFAULT_ERROR_STATE: WorkspaceErrorState = {
   description: 'We could not load your tasks right now. Please try again.',
 };
 
+function resolveMutationErrorMessage(requestError: unknown, fallbackMessage: string): string {
+  if (isNetworkError(requestError)) {
+    return '네트워크 연결을 확인한 뒤 다시 시도해 주세요.';
+  }
+  const detail = getApiErrorDetail(requestError);
+  if (detail === 'started_on cannot be later than due_date') {
+    return '시작일은 마감일보다 늦을 수 없습니다.';
+  }
+  return detail || fallbackMessage;
+}
+
 export function useTodosWorkspace() {
   const router = useRouter();
   const todayDate = useMemo(() => new Date(), []);
@@ -60,6 +72,7 @@ export function useTodosWorkspace() {
   const [loading, setLoading] = useState(true);
   const [authState, setAuthState] = useState<'ready' | 'pending_approval' | 'error'>('ready');
   const [errorState, setErrorState] = useState<WorkspaceErrorState>(DEFAULT_ERROR_STATE);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadTodos = useCallback(async () => {
     setLoading(true);
@@ -116,15 +129,20 @@ export function useTodosWorkspace() {
 
   const handleAddTodo = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!newTodoTitle.trim()) return;
+    setActionError(null);
+    const trimmedTitle = newTodoTitle.trim();
+    if (!trimmedTitle) return;
 
-    const payloadDueIso = newTodoDueDate
-      ? new Date(`${newTodoDueDate}T09:00:00`).toISOString()
-      : null;
+    if (newTodoStartDate && newTodoDueDate && newTodoStartDate > newTodoDueDate) {
+      setActionError('시작일은 마감일보다 늦을 수 없습니다.');
+      return;
+    }
+
+    const payloadDueIso = newTodoDueDate ? toUtcDueDateIso(newTodoDueDate) : null;
 
     try {
       const response = await api.post<TodoItem>('/todos/', {
-        title: newTodoTitle.trim(),
+        title: trimmedTitle,
         started_on: newTodoStartDate || null,
         due_date: payloadDueIso,
         priority: newTodoPriority,
@@ -138,12 +156,18 @@ export function useTodosWorkspace() {
         setUseSamplePreview(false);
       }
     } catch (requestError) {
-      console.error('Failed to add todo:', requestError);
+      if (isUnauthorizedError(requestError)) {
+        router.replace(buildLoginPath('/todos'));
+        router.refresh();
+        return;
+      }
+      setActionError(resolveMutationErrorMessage(requestError, '할 일을 추가하지 못했습니다.'));
     }
   };
 
   const handleToggleTodo = async (todo: TodoItem) => {
     if (todo.id.startsWith('sample-')) return;
+    setActionError(null);
     const nextStatus = todo.status === 'completed' ? 'pending' : 'completed';
 
     try {
@@ -160,15 +184,29 @@ export function useTodosWorkspace() {
         );
       }
     } catch (requestError) {
-      console.error('Failed to update todo status:', requestError);
+      if (isUnauthorizedError(requestError)) {
+        router.replace(buildLoginPath('/todos'));
+        router.refresh();
+        return;
+      }
+      setActionError(
+        resolveMutationErrorMessage(requestError, '할 일 상태를 변경하지 못했습니다.'),
+      );
     }
   };
 
   const handleAssignDateToTodo = async (todo: TodoItem, targetDateIso: string) => {
     if (todo.id.startsWith('sample-')) return;
+    setActionError(null);
+    const existingStartIso = extractIsoDatePart(todo.started_on);
+    if (existingStartIso && existingStartIso > targetDateIso) {
+      setActionError(`시작일(${existingStartIso})보다 이른 날짜(${targetDateIso})로 배정할 수 없습니다.`);
+      return;
+    }
+
     try {
       const response = await api.put<TodoItem>(`/todos/${todo.id}`, {
-        due_date: new Date(`${targetDateIso}T09:00:00`).toISOString(),
+        due_date: toUtcDueDateIso(targetDateIso),
       });
 
       if (response.data) {
@@ -178,12 +216,20 @@ export function useTodosWorkspace() {
         setSelectedTodo(response.data);
       }
     } catch (requestError) {
-      console.error('Failed to assign date to todo:', requestError);
+      if (isUnauthorizedError(requestError)) {
+        router.replace(buildLoginPath('/todos'));
+        router.refresh();
+        return;
+      }
+      setActionError(
+        resolveMutationErrorMessage(requestError, '할 일 날짜를 배정하지 못했습니다.'),
+      );
     }
   };
 
   const handleDeleteTodo = async (todoId: string) => {
     if (todoId.startsWith('sample-')) return;
+    setActionError(null);
     try {
       await api.delete(`/todos/${todoId}`);
       setTodos((currentTodos) => currentTodos.filter((item) => item.id !== todoId));
@@ -191,7 +237,12 @@ export function useTodosWorkspace() {
         currentSelected?.id === todoId ? null : currentSelected,
       );
     } catch (requestError) {
-      console.error('Failed to delete todo:', requestError);
+      if (isUnauthorizedError(requestError)) {
+        router.replace(buildLoginPath('/todos'));
+        router.refresh();
+        return;
+      }
+      setActionError(resolveMutationErrorMessage(requestError, '할 일을 삭제하지 못했습니다.'));
     }
   };
 
@@ -280,6 +331,8 @@ export function useTodosWorkspace() {
     loading,
     authState,
     errorState,
+    actionError,
+    clearActionError: () => setActionError(null),
     loadTodos,
     handleAddTodo,
     handleToggleTodo,

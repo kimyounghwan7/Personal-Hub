@@ -46,7 +46,7 @@ export function SegmentedToggle<ValueType extends string>({
               'inline-flex items-center justify-center gap-1.5 rounded-md font-medium transition-all select-none',
               size === 'sm' ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-xs sm:text-sm',
               isSelected
-                ? 'bg-primary text-primary-foreground border border-primary-border shadow-xs font-semibold'
+                ? 'bg-primary text-primary-foreground border border-primary-border shadow-sm font-semibold'
                 : 'text-muted-foreground hover:text-foreground hover:bg-card/60 border border-transparent',
             )}
           >

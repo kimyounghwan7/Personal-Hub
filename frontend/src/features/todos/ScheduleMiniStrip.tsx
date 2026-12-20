@@ -52,7 +52,7 @@ export default function ScheduleMiniStrip({
         </div>
       </div>
 
-      <div className="grid grid-cols-7 sm:grid-cols-14 md:grid-cols-35 gap-1">
+      <div className="grid grid-cols-7 sm:grid-cols-[repeat(14,minmax(0,1fr))] lg:grid-cols-[repeat(35,minmax(0,1fr))] gap-1">
         {stripDays.map((dayDate) => {
           const dayIso = formatIsoDate(dayDate);
           const isToday = dayIso === todayIso;

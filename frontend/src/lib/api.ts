@@ -1,8 +1,12 @@
 import axios from 'axios';
 import { clearCachedSession, getCachedAccessToken, getSessionSnapshot } from './supabase';
 
+type ValidationErrorItem = {
+  msg?: unknown;
+};
+
 type ApiErrorPayload = {
-  detail?: string;
+  detail?: string | ValidationErrorItem[] | unknown;
 };
 
 function resolveApiBaseUrl() {
@@ -42,12 +46,29 @@ api.interceptors.response.use(
   },
 );
 
-export function getApiErrorDetail(error: unknown) {
+export function getApiErrorDetail(error: unknown): string | undefined {
   if (!axios.isAxiosError<ApiErrorPayload>(error)) {
     return undefined;
   }
 
-  return error.response?.data?.detail;
+  const rawDetail = error.response?.data?.detail;
+  if (typeof rawDetail === 'string') {
+    const trimmed = rawDetail.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+
+  if (Array.isArray(rawDetail)) {
+    const messages = rawDetail
+      .map((entry) =>
+        typeof entry === 'object' && entry !== null && 'msg' in entry && typeof entry.msg === 'string'
+          ? entry.msg.trim()
+          : '',
+      )
+      .filter((message) => message.length > 0);
+    return messages.length > 0 ? messages.join(', ') : undefined;
+  }
+
+  return undefined;
 }
 
 export function isUnauthorizedError(error: unknown) {
