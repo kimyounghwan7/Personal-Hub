@@ -1,6 +1,6 @@
 # status — 지금 어디까지 왔나
 
-2026-12-20 · 상태: **현행** · 관련: [decisions](decisions.md) · [docs 색인](README.md) · [runbooks](runbooks/README.md) · [reports](reports/README.md)
+2026-12-21 · 상태: **현행** · 관련: [decisions](decisions.md) · [docs 색인](README.md) · [runbooks](runbooks/README.md) · [reports](reports/README.md)
 
 **새 세션은 이 문서부터 읽는다.** 한 화면이 목표다 — 2절(지금 · 다음 · 정할 것)을 고치고, 이력에 한 줄을 더한다.
 
@@ -28,7 +28,11 @@ flowchart LR
 
 ## 2. 지금 · 다음 · 정할 것
 
-**지금(2026-12-20)**:
+**지금(2026-12-21)**:
+- **인증·세션 재설계 및 실로그인 종단 검증 완료([교훈](lessons/supabase-es256-jwks-and-session-loop.md), 외부 Auth 호출 금지 결정 CS-4 보강)**:
+  - 백엔드: `cryptography==44.0.2` 추가 · [`jwks.py`](../backend/app/core/jwks.py)(TTL 3600초 · 콜드스타트/빈키셋/TTL만료 장애 전 경로 60초 전역 쿨다운 · Last-Known-Good 보존 · `ES256`/`P-256` 커브 일치) · [`security.py`](../backend/app/core/security.py)(`alg` 엄격 분리 · `503` 장애 분리 · 토큰 비노출 안전 로깅) · [`config.py`](../backend/app/core/config.py)(`SUPABASE_JWT_SECRET=""` JWKS 전용 허용 + 플레이스홀더 `HS256` 차단).
+  - 프론트엔드: [`supabase.ts`](../frontend/src/lib/supabase.ts) `signOutLocalSession` + `sessionEpoch` · [`api.ts`](../frontend/src/lib/api.ts) 실패 토큰 대조 캐시 정리 · [`AuthProvider.tsx`](../frontend/src/providers/AuthProvider.tsx) `profileRequestSeqRef` · [`LoginView.tsx`](../frontend/src/features/auth/LoginView.tsx) `expiredPurgeReady` + `profileStatus === 'ready'` 자동 이동 조건으로 3중 `401` 무한 루프 및 재로그인 경합을 원천 차단.
+  - 독립 보안 검수(`Auth & Session Security Auditor`, 2회차 `PASS`), `tools/quality_check.py`(`pytest` 55 passed · `vitest` 17 passed · `mypy` 21 files · `eslint` 0경고), 로컬 프로덕션 동일 인증 모드(`ALLOW_SUPABASE_AUTH_FALLBACK=false`) 실로그인 `200 OK` 검증 완료 후 `origin/main` 실배포 반영.
 - **배포 전 보안 경계 이중 방어(이중 보안 방어, CS-5) · `model-hub` 급 린트/하네스/CI(다층 품질 게이트, WF-10) · `design-md`(`linear.app/DESIGN.md` 구조 규칙) 기반 아토믹 및 디렉토리 재편(아토믹 4층 구조, ARCH-6)** 을 모두 완료했다:
   - **보안 점검 및 보강([점검 보고서](reports/2026-12-20_security-audit-and-model-hub-gap.md))**: 프로덕션 CSP `'unsafe-eval'`·`localhost` 제거 및 `frame-ancestors 'none'`, 프로덕션 CORS 단일 오리진·OpenAPI 비활성·설정 Fail-Fast([`config.py`](../backend/app/core/config.py)), 요청 본문 상한(64KB) + 슬라이딩 윈도우 Rate Limit([`rate_limit.py`](../backend/app/core/rate_limit.py)), 백슬래시 오픈 리다이렉트 차단([`auth-paths.ts`](../frontend/src/lib/auth-paths.ts)), 미사용 Google Calendar OAuth 스코프 제거, 관리자 서버 가드 Fail-Closed([`admin/page.tsx`](../frontend/src/app/admin/page.tsx)), 총 To-Do 행(소프트삭제 포함) 상한 적용.
   - **`model-hub` 급 품질 파이프라인**: [`backend/pyproject.toml`](../backend/pyproject.toml)(`ruff` + `mypy` + `pytest`, 억제 주석 0개), 확장 아키텍처 하네스([`test_architecture_harness.py`](../backend/tests/test_architecture_harness.py), 45 passed), 프론트엔드 `vitest`(7 passed) + [`check-theme-tokens.sh`](../frontend/scripts/check-theme-tokens.sh)(Red-check 포함), [`tools/check_no_env_secrets.sh`](../tools/check_no_env_secrets.sh), [`tools/quality_check.py`](../tools/quality_check.py), [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) 구축 완료.
@@ -61,7 +65,8 @@ flowchart LR
 
 | 날짜 | 한 일 | 문서 |
 |---|---|---|
-| 2026-12-20 | 백엔드·프론트엔드·에이전트 전수 감사 및 High 결함 일괄 수정(읽기 `*_queries.py` 분리 · 캘린더 멀티데이 겹침 · `null` 422 차단 · `_upsert_profile` 경합 복구 · `TRUST_CLOUDFLARE_HEADERS` + LRU Rate Limit · 프론트 CRUD 오류 알림 · `422` 배열 포맷팅 · Tailwind v3 35열 스트립 · UTC 정오 타임존 통일 · `.claude/agents/` 5역할 현행화) + 독립 읽기 전용 `Auditor` 리뷰 반영 완료(로컬 커밋 대기/보류) | [전수 감사 보고서](reports/2026-12-20_full-stack-and-agent-audit.md) |
+| 2026-12-21 | Supabase `ES256` JWKS 로컬 검증(`JwksKeyStore` 60초 쿨다운 · LKG · `503` 분리 · `cryptography==44.0.2`) 및 프론트엔드 3중 `401` 무한 루프·세션 경합 차단 재설계·구현 + 독립 보안 검수 2회차 `PASS` + 로컬 실로그인 `200 OK` 확인 후 `origin/main` 실배포 반영 | [ES256·세션 루프 교훈](lessons/supabase-es256-jwks-and-session-loop.md) · [decisions (CS-4)](decisions.md) |
+| 2026-12-20 | 백엔드·프론트엔드·에이전트 전수 감사 및 High 결함 일괄 수정(읽기 `*_queries.py` 분리 · 캘린더 멀티데이 겹침 · `null` 422 차단 · `_upsert_profile` 경합 복구 · `TRUST_CLOUDFLARE_HEADERS` + LRU Rate Limit · 프론트 CRUD 오류 알림 · `422` 배열 포맷팅 · Tailwind v3 35열 스트립 · UTC 정오 타임존 통일 · `.claude/agents/` 5역할 현행화) + 독립 읽기 전용 `Auditor` 리뷰 반영 완료 | [전수 감사 보고서](reports/2026-12-20_full-stack-and-agent-audit.md) |
 | 2026-12-20 | Render(`personal-hub-api-5kyf.onrender.com`) + Vercel Hobby(`personal-hub-five-alpha.vercel.app`) 실배포 완료 및 프로덕션 CSP · CORS · 413 · OpenAPI 404 · 서버 가드 · 라이브 렌더링 실측 검증 통과 | [비용 비교 보고서](reports/2026-12-20_cloud-deployment-cost-comparison.md) · [배포 런북](runbooks/cost-safe-deployment.md) |
 | 2026-12-20 | `origin/main` 푸시 및 GitHub Actions CI 검증 · Supabase Restore 후 `alembic upgrade head`(`8c3e19a4d701`) 적용 및 라이브 DB 15컬럼·부분 인덱스(`ix_todos_user_due_live`) 실측 확인 | [과금 폭탄 방지 배포 런북](runbooks/cost-safe-deployment.md) |
 | 2026-12-20 | 배포 전 보안 전수 점검 및 이중 방어 보강(CS-5) · `model-hub` 급 `ruff`/`mypy`/`vitest`/토큰·시크릿 가드/GitHub Actions CI 구축(WF-10) · `design-md`(`linear.app`) 구조 규칙 기반 아토믹 4층 및 디렉토리 재편(ARCH-6) 완료 (`tools/quality_check.py` 전 항목 통과) | [보안·갭 분석 보고서](reports/2026-12-20_security-audit-and-model-hub-gap.md) · [decisions](decisions.md) |
