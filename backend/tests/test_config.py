@@ -77,3 +77,35 @@ def test_settings_normalize_admin_email_and_match_case_insensitively():
     assert settings.is_admin_email("admin@example.com") is True
     assert settings.is_admin_email(" ADMIN@example.com ") is True
     assert settings.is_admin_email("other@example.com") is False
+
+
+def test_settings_allow_empty_jwt_secret_for_jwks_only_mode_in_production():
+    settings = Settings(
+        ENVIRONMENT="production",
+        SUPABASE_URL="https://example.supabase.co",
+        SUPABASE_KEY="service-role-key",
+        SUPABASE_JWT_SECRET="",
+        DATABASE_URL="postgresql://user:pass@localhost:5432/db",
+    )
+
+    assert settings.has_valid_hs256_secret is False
+
+
+def test_settings_has_valid_hs256_secret_rejects_placeholder_in_local_mode():
+    placeholder_settings = Settings(
+        ENVIRONMENT="local",
+        SUPABASE_URL="https://example.supabase.co",
+        SUPABASE_KEY="service-role-key",
+        SUPABASE_JWT_SECRET="your-jwt-secret-from-supabase-dashboard",
+        DATABASE_URL="postgresql://user:pass@localhost:5432/db",
+    )
+    valid_local_settings = Settings(
+        ENVIRONMENT="local",
+        SUPABASE_URL="https://example.supabase.co",
+        SUPABASE_KEY="service-role-key",
+        SUPABASE_JWT_SECRET="local-custom-hs256-secret",
+        DATABASE_URL="postgresql://user:pass@localhost:5432/db",
+    )
+
+    assert placeholder_settings.has_valid_hs256_secret is False
+    assert valid_local_settings.has_valid_hs256_secret is True
