@@ -1,6 +1,6 @@
 # 과금 폭탄 방지 배포 및 도메인 연결 절차
 
-2026-12-20 · 상태: **현행** · 관련: [runbooks 색인](README.md) · [과금 폭탄 위험 교훈](../lessons/cloud-billing-shock-points.md) · [점검 및 아키텍처 보고서](../reports/2026-10-25_project-inspection-and-cost-architecture.md) · [render.yaml](../../render.yaml)
+2026-12-21 · 상태: **현행** · 관련: [runbooks 색인](README.md) · [과금 폭탄 위험 교훈](../lessons/cloud-billing-shock-points.md) · [점검 및 아키텍처 보고서](../reports/2026-10-25_project-inspection-and-cost-architecture.md) · [render.yaml](../../render.yaml)
 
 웹서버를 실제 도메인에 연결해 배포하면서 **무제한 종량제 과금 폭탄을 원천 차단(Hard Cap, 결정 CS-1 · CS-2)** 하는 단계별 절차다.
 
@@ -24,15 +24,15 @@ flowchart TB
 3. 가입 승인제(결정 ARCH-1)가 동작하므로, 외부인이 임의 가입하더라도 관리자(`ADMIN_EMAIL`)가 승인하기 전까지는 `Todos` 테이블 쓰기 API(`POST /api/v1/todos/`)가 `403 Forbidden` 으로 차단된다.
 
 ### 2.2. Backend 호스팅 (Render — Blueprint `render.yaml` 사용, 결정 ARCH-3)
-1. 저장소 루트의 [`render.yaml`](../../render.yaml) 을 사용하면 `runtime: docker`, `plan: free`(단일 고정 인스턴스, Auto-scaling 비활성, 결정 CS-1), `region: singapore`, `rootDir: backend`, `dockerfilePath: ./Dockerfile`(`prod` 스테이지), `healthCheckPath: /` 와 안전 기본값(`ENVIRONMENT=production`, `ALLOW_SUPABASE_AUTH_FALLBACK=false`, `MAX_REQUEST_BODY_BYTES=65536`, `RATE_LIMIT_REQUESTS_PER_MINUTE=120`)이 자동 적용된다.
+1. 저장소 루트의 [`render.yaml`](../../render.yaml) 을 사용하면 `runtime: docker`, `plan: free`(단일 고정 인스턴스, Auto-scaling 비활성, 결정 CS-1), `region: singapore`, `rootDir: backend`, `dockerfilePath: ./Dockerfile`(`prod` 스테이지), `healthCheckPath: /`, `autoDeployTrigger: checksPass`(GitHub Actions CI 통과 후에만 자동 배포) 와 안전 기본값(`ENVIRONMENT=production`, `ALLOW_SUPABASE_AUTH_FALLBACK=false`, `MAX_REQUEST_BODY_BYTES=65536`, `RATE_LIMIT_REQUESTS_PER_MINUTE=120`)이 자동 적용된다.
 2. Render 대시보드에서 **New + > Blueprint** 를 선택하고 GitHub 저장소(`kimyounghwan7/Personal-Hub`, `main` 브랜치)를 연결한 뒤, `sync: false` 로 표시된 6개 환경변수만 입력한다(비밀키는 절대 프론트엔드에 넣지 않는다):
    - `SUPABASE_URL`: 로컬 `.env` 의 `SUPABASE_URL`
    - `SUPABASE_KEY`: 로컬 `.env` 의 `SUPABASE_KEY` (`service_role` 비밀키)
-   - `SUPABASE_JWT_SECRET`: 로컬 `.env` 의 `SUPABASE_JWT_SECRET` (프로덕션 32자 이상 필수, 결정 CS-5)
+   - `SUPABASE_JWT_SECRET`: 레거시 `HS256` 을 함께 쓸 때는 32자 이상 실제 Legacy JWT Secret 을 넣고, 최신 Supabase `ES256` JWKS 전용 모드로 운영할 때는 빈 문자열(`""`)로 둔다(플레이스홀더나 32자 미만 값은 기동 차단, 결정 CS-4 · CS-5)
    - `DATABASE_URL`: 로컬 `.env` 의 Supabase Pooler `DATABASE_URL`
    - `ADMIN_EMAIL`: 관리자 이메일
    - `FRONTEND_URL`: 초기에는 임시 값(예: `https://personal-hub.vercel.app`)을 두고, Vercel 배포 URL 이 확정된 직후 정확한 주소(끝 `/` 제외)로 갱신한다.
-3. Blueprint 생성(`Apply`)을 실행하면 Render 가 `personal-hub-api` 라는 Web Service 를 자동 생성한다. 이후 `FRONTEND_URL` 이나 비밀키를 수정할 때는 `Blueprints` 화면이 아니라 자동 생성된 **`personal-hub-api` 서비스 > 좌측 `Environment` > `Edit` > `Save and deploy`** 에서 갱신한다. (`SUPABASE_JWT_SECRET` 은 예시 문구가 아닌 Supabase **Project Settings > JWT Keys > Legacy JWT Secret** 의 실제 값을 넣어야 프로덕션 Fail-Fast 검증을 통과한다.)
+3. Blueprint 생성(`Apply`)을 실행하면 Render 가 `personal-hub-api` 라는 Web Service 를 자동 생성한다. 이후 `FRONTEND_URL` 이나 비밀키를 수정할 때는 `Blueprints` 화면이 아니라 자동 생성된 **`personal-hub-api` 서비스 > 좌측 `Environment` > `Edit` > `Save and deploy`** 에서 갱신하고, **`Settings > Build & Deploy > Auto-Deploy`** 가 `After CI Checks Pass` 로 활성화되어 있는지 확인한다.
 
 ### 2.3. Frontend 호스팅 (Vercel Hobby)
 1. Vercel 대시보드에서 **Add New... > Project** 로 GitHub 저장소(`kimyounghwan7/Personal-Hub`)를 가져오고, **Root Directory** 를 `frontend` 로 지정한다.
