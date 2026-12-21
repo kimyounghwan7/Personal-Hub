@@ -35,11 +35,43 @@ api.interceptors.request.use(async (config) => {
   return config;
 });
 
+function readAuthorizationHeader(headers: unknown): unknown {
+  if (!headers || typeof headers !== 'object') {
+    return undefined;
+  }
+  if ('get' in headers && typeof (headers as { get?: unknown }).get === 'function') {
+    const viaGetter = (headers as { get: (name: string) => unknown }).get('Authorization');
+    if (typeof viaGetter === 'string') {
+      return viaGetter;
+    }
+  }
+  const record = headers as Record<string, unknown>;
+  return record.Authorization ?? record.authorization;
+}
+
+function extractBearerFromAuthHeader(headers: unknown): string | undefined {
+  const rawHeader = readAuthorizationHeader(headers);
+  if (typeof rawHeader !== 'string') {
+    return undefined;
+  }
+  const prefix = 'bearer ';
+  if (!rawHeader.toLowerCase().startsWith(prefix)) {
+    return undefined;
+  }
+  const token = rawHeader.slice(prefix.length).trim();
+  return token.length > 0 ? token : undefined;
+}
+
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      clearCachedSession();
+      const failedToken = extractBearerFromAuthHeader(
+        error.config?.headers ?? error.response?.config?.headers,
+      );
+      if (failedToken) {
+        clearCachedSession(failedToken);
+      }
     }
 
     return Promise.reject(error);

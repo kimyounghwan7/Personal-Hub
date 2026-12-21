@@ -24,6 +24,7 @@ import api, {
   isUnauthorizedError,
 } from '@/lib/api';
 import { buildLoginPath } from '@/lib/auth-paths';
+import { signOutLocalSession } from '@/lib/supabase';
 
 export type WorkspaceErrorState = {
   title: string;
@@ -74,6 +75,12 @@ export function useTodosWorkspace() {
   const [errorState, setErrorState] = useState<WorkspaceErrorState>(DEFAULT_ERROR_STATE);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const redirectToExpiredLogin = useCallback(async () => {
+    await signOutLocalSession();
+    router.replace(buildLoginPath('/todos', 'session_expired'));
+    router.refresh();
+  }, [router]);
+
   const loadTodos = useCallback(async () => {
     setLoading(true);
     setAuthState('ready');
@@ -84,8 +91,7 @@ export function useTodosWorkspace() {
       setTodos(response.data || []);
     } catch (requestError) {
       if (isUnauthorizedError(requestError)) {
-        router.replace(buildLoginPath('/todos'));
-        router.refresh();
+        await redirectToExpiredLogin();
         return;
       }
 
@@ -118,7 +124,7 @@ export function useTodosWorkspace() {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [redirectToExpiredLogin]);
 
   useEffect(() => {
     void loadTodos();
@@ -157,8 +163,7 @@ export function useTodosWorkspace() {
       }
     } catch (requestError) {
       if (isUnauthorizedError(requestError)) {
-        router.replace(buildLoginPath('/todos'));
-        router.refresh();
+        await redirectToExpiredLogin();
         return;
       }
       setActionError(resolveMutationErrorMessage(requestError, '할 일을 추가하지 못했습니다.'));
@@ -185,8 +190,7 @@ export function useTodosWorkspace() {
       }
     } catch (requestError) {
       if (isUnauthorizedError(requestError)) {
-        router.replace(buildLoginPath('/todos'));
-        router.refresh();
+        await redirectToExpiredLogin();
         return;
       }
       setActionError(
@@ -217,8 +221,7 @@ export function useTodosWorkspace() {
       }
     } catch (requestError) {
       if (isUnauthorizedError(requestError)) {
-        router.replace(buildLoginPath('/todos'));
-        router.refresh();
+        await redirectToExpiredLogin();
         return;
       }
       setActionError(
@@ -238,8 +241,7 @@ export function useTodosWorkspace() {
       );
     } catch (requestError) {
       if (isUnauthorizedError(requestError)) {
-        router.replace(buildLoginPath('/todos'));
-        router.refresh();
+        await redirectToExpiredLogin();
         return;
       }
       setActionError(resolveMutationErrorMessage(requestError, '할 일을 삭제하지 못했습니다.'));

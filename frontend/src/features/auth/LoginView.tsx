@@ -10,13 +10,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SegmentedToggle } from '@/components/ui/segmented-toggle';
-import { supabase } from '@/lib/supabase';
+import type { LoginRedirectReason } from '@/lib/auth-paths';
+import { signOutLocalSession, supabase, waitForPendingLocalSignOut } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 
 type AuthMode = 'signin' | 'signup';
 
 const GENERIC_SIGN_IN_ERROR = 'Authentication failed. Please check your credentials and try again.';
 const GENERIC_SIGN_UP_ERROR = 'Unable to complete sign up right now. Please try again.';
+const SESSION_EXPIRED_MESSAGE =
+  'Your previous session expired or could not be verified. Please sign in again.';
 const SIGN_UP_CONFIRMATION_MESSAGE =
   'Registration submitted. Check your email for verification, then wait for administrator approval.';
 
@@ -24,24 +27,55 @@ function getSafeAuthMessage(isSignUp: boolean) {
   return isSignUp ? GENERIC_SIGN_UP_ERROR : GENERIC_SIGN_IN_ERROR;
 }
 
-export default function LoginView({ nextPath }: { nextPath: string }) {
+export default function LoginView({
+  nextPath,
+  reason,
+}: {
+  nextPath: string;
+  reason?: LoginRedirectReason;
+}) {
   const router = useRouter();
-  const { status } = useAuth();
+  const { status, profileStatus } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authMode, setAuthMode] = useState<AuthMode>('signin');
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
+  const [expiredPurgeReady, setExpiredPurgeReady] = useState(reason !== 'session_expired');
+  const [message, setMessage] = useState(
+    reason === 'session_expired' ? SESSION_EXPIRED_MESSAGE : '',
+  );
   const [messageTone, setMessageTone] = useState<'error' | 'success'>('error');
 
   const isSignUp = authMode === 'signup';
 
   useEffect(() => {
-    if (status === 'authenticated') {
+    if (reason !== 'session_expired') {
+      setExpiredPurgeReady(true);
+      return;
+    }
+
+    let mounted = true;
+    setExpiredPurgeReady(false);
+    void signOutLocalSession().finally(() => {
+      if (mounted) {
+        setExpiredPurgeReady(true);
+      }
+    });
+
+    return () => {
+      mounted = false;
+    };
+  }, [reason]);
+
+  useEffect(() => {
+    if (!expiredPurgeReady) {
+      return;
+    }
+    if (status === 'authenticated' && profileStatus === 'ready') {
       router.replace(nextPath);
       router.refresh();
     }
-  }, [nextPath, router, status]);
+  }, [expiredPurgeReady, nextPath, profileStatus, router, status]);
 
   const handleEmailAuth = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -49,6 +83,7 @@ export default function LoginView({ nextPath }: { nextPath: string }) {
     setMessage('');
 
     try {
+      await waitForPendingLocalSignOut();
       if (isSignUp) {
         const { data, error } = await supabase.auth.signUp({ email, password });
         if (error) throw error;
@@ -79,6 +114,7 @@ export default function LoginView({ nextPath }: { nextPath: string }) {
 
   const handleGoogleLogin = async () => {
     setMessage('');
+    await waitForPendingLocalSignOut();
 
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',

@@ -12,7 +12,7 @@ import {
 } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import api, { isUnauthorizedError } from '@/lib/api';
-import { getSessionSnapshot, subscribeToSessionChanges } from '@/lib/supabase';
+import { getSessionSnapshot, signOutLocalSession, subscribeToSessionChanges } from '@/lib/supabase';
 
 export type AuthProfile = {
   id: string;
@@ -38,14 +38,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<AuthProfile | null>(null);
   const [profileStatus, setProfileStatus] = useState<AuthContextValue['profileStatus']>('idle');
   const activeSessionUserIdRef = useRef<string | null>(null);
+  const activeAccessTokenRef = useRef<string | null>(null);
   const lastProfileUserIdRef = useRef<string | null>(null);
   const profileRequestFailedRef = useRef(false);
+  const profileRequestSeqRef = useRef(0);
 
-  const fetchProfile = useCallback(async (userId?: string) => {
+  const fetchProfile = useCallback(async (userId?: string, accessToken?: string) => {
+    const requestSeq = ++profileRequestSeqRef.current;
     setProfileStatus('loading');
 
     try {
       const response = await api.post<AuthProfile>('/auth/profile-sync');
+      if (profileRequestSeqRef.current !== requestSeq) {
+        return;
+      }
       if (userId && (activeSessionUserIdRef.current !== userId || response.data.id !== userId)) {
         return;
       }
@@ -55,13 +61,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(response.data);
       setProfileStatus('ready');
     } catch (error) {
+      if (profileRequestSeqRef.current !== requestSeq) {
+        return;
+      }
+
       if (isUnauthorizedError(error)) {
+        if (accessToken && activeAccessTokenRef.current && activeAccessTokenRef.current !== accessToken) {
+          return;
+        }
+        activeSessionUserIdRef.current = null;
+        activeAccessTokenRef.current = null;
         lastProfileUserIdRef.current = null;
         profileRequestFailedRef.current = false;
         setSession(null);
         setStatus('unauthenticated');
         setProfile(null);
         setProfileStatus('idle');
+        await signOutLocalSession(accessToken);
         return;
       }
 
@@ -82,7 +98,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(nextSession);
 
       if (!nextSession) {
+        profileRequestSeqRef.current += 1;
         activeSessionUserIdRef.current = null;
+        activeAccessTokenRef.current = null;
         lastProfileUserIdRef.current = null;
         profileRequestFailedRef.current = false;
         setStatus('unauthenticated');
@@ -91,11 +109,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      const tokenChanged = activeAccessTokenRef.current !== nextSession.access_token;
       setStatus('authenticated');
       activeSessionUserIdRef.current = nextSession.user.id;
+      activeAccessTokenRef.current = nextSession.access_token;
 
-      if (lastProfileUserIdRef.current !== nextSession.user.id || profileRequestFailedRef.current) {
-        void fetchProfile(nextSession.user.id);
+      if (
+        lastProfileUserIdRef.current !== nextSession.user.id ||
+        tokenChanged ||
+        profileRequestFailedRef.current
+      ) {
+        void fetchProfile(nextSession.user.id, nextSession.access_token);
       }
     };
 
@@ -114,7 +138,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       profile,
       profileStatus,
-      refreshProfile: () => fetchProfile(activeSessionUserIdRef.current ?? undefined),
+      refreshProfile: () =>
+        fetchProfile(
+          activeSessionUserIdRef.current ?? undefined,
+          activeAccessTokenRef.current ?? undefined,
+        ),
     }),
     [fetchProfile, profile, profileStatus, session, status],
   );

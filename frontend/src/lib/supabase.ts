@@ -21,7 +21,9 @@ export const supabase = createBrowserClient(browserSupabaseUrl, browserSupabaseA
 
 let currentSession: Session | null = null;
 let sessionInitialized = false;
+let sessionEpoch = 0;
 let sessionRequest: Promise<Session | null> | null = null;
+let localSignOutRequest: Promise<void> | null = null;
 let authListenerInitialized = false;
 const sessionListeners = new Set<(session: Session | null) => void>();
 const SESSION_REFRESH_BUFFER_MS = 30_000;
@@ -31,6 +33,7 @@ function notifySessionListeners(session: Session | null) {
 }
 
 function storeSession(session: Session | null) {
+  sessionEpoch += 1;
   currentSession = session;
   sessionInitialized = true;
   notifySessionListeners(session);
@@ -55,8 +58,44 @@ function ensureAuthStateListener() {
   });
 }
 
-export function clearCachedSession() {
+export function clearCachedSession(expectedAccessToken?: string) {
+  if (expectedAccessToken && currentSession && currentSession.access_token !== expectedAccessToken) {
+    return;
+  }
   storeSession(null);
+}
+
+export async function waitForPendingLocalSignOut(): Promise<void> {
+  if (localSignOutRequest) {
+    await localSignOutRequest;
+  }
+}
+
+export async function signOutLocalSession(expectedAccessToken?: string): Promise<void> {
+  if (expectedAccessToken && currentSession && currentSession.access_token !== expectedAccessToken) {
+    return;
+  }
+
+  clearCachedSession(expectedAccessToken);
+  if (typeof window === 'undefined') {
+    return;
+  }
+
+  if (!localSignOutRequest) {
+    const signOutEpoch = sessionEpoch;
+    localSignOutRequest = supabase.auth
+      .signOut({ scope: 'local' })
+      .then(() => undefined)
+      .catch(() => undefined)
+      .finally(() => {
+        if (sessionEpoch === signOutEpoch) {
+          storeSession(null);
+        }
+        localSignOutRequest = null;
+      });
+  }
+
+  return localSignOutRequest;
 }
 
 export function getCachedSession() {
@@ -82,20 +121,27 @@ export function subscribeToSessionChanges(listener: (session: Session | null) =>
 
 export async function getSessionSnapshot() {
   ensureAuthStateListener();
+  await waitForPendingLocalSignOut();
 
   if (sessionInitialized && isSessionFresh(currentSession)) {
     return currentSession;
   }
 
   if (!sessionRequest) {
+    const snapshotEpoch = sessionEpoch;
     sessionRequest = supabase.auth
       .getSession()
       .then(({ data: { session } }) => {
-        storeSession(session);
-        return session;
+        if (sessionEpoch === snapshotEpoch) {
+          storeSession(session);
+          return session;
+        }
+        return currentSession;
       })
       .catch(() => {
-        storeSession(null);
+        if (sessionEpoch === snapshotEpoch) {
+          storeSession(null);
+        }
         return null;
       })
       .finally(() => {

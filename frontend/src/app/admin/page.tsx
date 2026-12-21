@@ -19,7 +19,7 @@ export default async function AdminPage() {
   }
 
   if (!profile) {
-    redirect(buildLoginPath('/admin'));
+    redirect(buildLoginPath('/admin', 'session_expired'));
   }
 
   if (profile.role !== 'admin') {

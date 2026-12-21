@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/table';
 import api, { getApiErrorDetail, isPendingApprovalError, isUnauthorizedError } from '@/lib/api';
 import { buildLoginPath } from '@/lib/auth-paths';
+import { signOutLocalSession } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 
 type AdminUserRecord = {
@@ -45,6 +46,12 @@ export default function AdminDashboardView() {
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const redirectToExpiredLogin = useCallback(async () => {
+    await signOutLocalSession();
+    router.replace(buildLoginPath('/admin', 'session_expired'));
+    router.refresh();
+  }, [router]);
+
   const loadUsers = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -54,8 +61,7 @@ export default function AdminDashboardView() {
       setUsers(response.data || []);
     } catch (requestError) {
       if (isUnauthorizedError(requestError)) {
-        router.replace(buildLoginPath('/admin'));
-        router.refresh();
+        await redirectToExpiredLogin();
         return;
       }
 
@@ -68,7 +74,7 @@ export default function AdminDashboardView() {
     } finally {
       setLoading(false);
     }
-  }, [router]);
+  }, [redirectToExpiredLogin]);
 
   useEffect(() => {
     void loadUsers();
@@ -85,8 +91,7 @@ export default function AdminDashboardView() {
       setUsers((currentUsers) => currentUsers.filter((user) => user.id !== userId));
     } catch (requestError) {
       if (isUnauthorizedError(requestError)) {
-        router.replace(buildLoginPath('/admin'));
-        router.refresh();
+        await redirectToExpiredLogin();
         return;
       }
       setActionError(getApiErrorDetail(requestError) ?? 'Failed to delete user.');
@@ -102,8 +107,7 @@ export default function AdminDashboardView() {
       );
     } catch (requestError) {
       if (isUnauthorizedError(requestError)) {
-        router.replace(buildLoginPath('/admin'));
-        router.refresh();
+        await redirectToExpiredLogin();
         return;
       }
       setActionError(getApiErrorDetail(requestError) ?? 'Failed to approve user.');
